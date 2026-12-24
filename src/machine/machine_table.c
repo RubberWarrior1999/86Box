@@ -13528,7 +13528,7 @@ const machine_t machines[] = {
         .flags     = MACHINE_IDE_DUAL | MACHINE_APM | MACHINE_UART_DUAL,
         .ram       = {
             .min  = 1024,
-            .max  = 65536,
+            .max  = 262144,
             .step = 1024
         },
         .nvrmask                  = 255,
