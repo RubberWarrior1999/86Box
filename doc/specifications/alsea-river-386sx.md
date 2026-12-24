@@ -23,12 +23,15 @@ and then CCh for the first 32 KiB of the video ROM. In both paths the
 first stage allows ROM reads and routes writes to RAM.
 
 The PC/AT core provides the PICs, PIT, DMA, RTC and memory. The model
-uses the configured RAM size. Registers 88h–8Fh can map 16 KiB of DRAM
-or select the AT bus for the corresponding aperture in C0000h–EFFFFh.
+uses the configured RAM size. Registers 88h–8Fh can map 16 KiB of DRAM,
+select the AT bus, or alias live system flash into C0000h–EFFFFh.
 Disabling a frame restores normal shadow and device decoding. An enabled
 DRAM frame outside installed memory reads FFh and drops writes.
-The system-BIOS alias mode, overlapping frame definitions, and window
-encodings Ch–Fh need further hardware characterization.
+The BIOS alias uses the programmed address lines A16–A14 and reads through
+the flash's unshadowed 386SX reset mapping. This candidate leaves writes to
+the alias disabled. The page-selection rule follows the register fields
+and the board wiring. Verification on silicon, overlapping frame definitions,
+and window encodings Ch–Fh need further characterization.
 
 The SST39SF010 flash device replaces the initial ROM mapping. Its
 programming and 4 KiB sector erase commands update the machine's private

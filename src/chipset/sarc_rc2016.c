@@ -25,13 +25,16 @@ enum {
     SARC_EMS_MASK      = SARC_EMS_PAGE_SIZE - 1,
     SARC_EMS_FIRST     = 0xc0000,
     SARC_EMS_WINDOWS   = 12,
-    SARC_EMS_FRAMES    = 4
+    SARC_EMS_FRAMES    = 4,
+    SARC_FLASH_BASE   = 0xfe0000,
+    SARC_FLASH_MASK   = 0x1ffff
 };
 
 typedef struct sarc_ems_frame_t {
     mem_mapping_t mapping;
     uint32_t      physical;
     int           installed;
+    int           bios;
 } sarc_ems_frame_t;
 
 typedef struct sarc_rc2016_t {
@@ -67,11 +70,22 @@ static uint8_t
 sarc_ems_read(uint32_t addr, void *priv)
 {
     const sarc_ems_frame_t *frame = priv;
+    const uint32_t          physical = frame->physical + (addr & SARC_EMS_MASK);
+
+    if (frame->bios) {
+        const uint32_t       alias = SARC_FLASH_BASE | (physical & SARC_FLASH_MASK);
+        const mem_mapping_t *rom = mem_read_mapping_at(alias);
+
+        /* Access the live flash through its unshadowed 386SX reset alias. */
+        if (rom && (rom->flags & MEM_MAPPING_ROMCS) && rom->read_b)
+            return rom->read_b(alias, rom->priv);
+        return 0xff;
+    }
 
     if (!frame->installed)
         return 0xff;
 
-    return mem_read_ram(frame->physical + (addr & SARC_EMS_MASK), NULL);
+    return mem_read_ram(physical, NULL);
 }
 
 static void
@@ -79,7 +93,7 @@ sarc_ems_write(uint32_t addr, uint8_t value, void *priv)
 {
     const sarc_ems_frame_t *frame = priv;
 
-    if (frame->installed)
+    if (!frame->bios && frame->installed)
         mem_write_ram(frame->physical + (addr & SARC_EMS_MASK), value, NULL);
 }
 
@@ -111,9 +125,10 @@ sarc_rc2016_remap(sarc_rc2016_t *dev)
 
         if (mode == 2) {
             mem_set_mem_state_both(addr, SARC_EMS_PAGE_SIZE, MEM_READ_EXTERNAL | MEM_WRITE_EXTERNAL);
-        } else if (mode == 3) {
+        } else if (mode != 0) {
             frame->physical = ((uint32_t) dev->regs[9 + i * 2] << 16) | ((config & 0x30) << 10);
-            frame->installed = frame->physical + SARC_EMS_PAGE_SIZE <= (uint32_t) mem_size * 1024;
+            frame->bios = mode == 1;
+            frame->installed = !frame->bios && (frame->physical + SARC_EMS_PAGE_SIZE <= (uint32_t) mem_size * 1024);
             mem_set_mem_state_both(addr, SARC_EMS_PAGE_SIZE, MEM_READ_INTERNAL | MEM_WRITE_INTERNAL);
             mem_mapping_set_addr(&frame->mapping, addr, SARC_EMS_PAGE_SIZE);
         }
