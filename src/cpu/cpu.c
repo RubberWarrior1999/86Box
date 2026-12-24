@@ -196,6 +196,7 @@ int cpu_mem_prefetch_cycles;
 int cpu_rom_prefetch_cycles;
 int cpu_mca_bus;
 int cpu_waitstates;
+static int cpu_board_dram_waitstates;
 int io_waitstates; /* Extra cycles added to IN/OUT instruction timing (x86_ops_io.h) -
                        cpu_waitstates only ever throttles memory bus cycles; this covers
                        I/O port cycles, which real ISA-bus hardware paces at a fixed bus
@@ -489,6 +490,7 @@ cpu_reset_clock(void)
     cpu_turbo_pressed = 1;
     cpu_turbo         = 1;
     cpu_clock_divider = 1;
+    cpu_board_dram_waitstates = 0;
 }
 
 /* The guest's turbo control: 0 runs an XT-class CPU at 4.77 MHz. */
@@ -5933,11 +5935,11 @@ cpu_update_waitstates(void)
             cpu_cycles_write_l  = (cpu_16bitbus ? 2 : 1) * (cpu_waitstates + 1);
         } else {
             /* Use memory timings */
-            cpu_prefetch_cycles = cpu_s->mem_read_cycles;
-            cpu_cycles_read     = cpu_s->mem_read_cycles;
-            cpu_cycles_read_l   = (cpu_16bitbus ? 2 : 1) * cpu_s->mem_read_cycles;
-            cpu_cycles_write    = cpu_s->mem_write_cycles;
-            cpu_cycles_write_l  = (cpu_16bitbus ? 2 : 1) * cpu_s->mem_write_cycles;
+            cpu_cycles_read     = cpu_s->mem_read_cycles + cpu_board_dram_waitstates;
+            cpu_cycles_write    = cpu_s->mem_write_cycles + cpu_board_dram_waitstates;
+            cpu_prefetch_cycles = cpu_cycles_read;
+            cpu_cycles_read_l   = (cpu_16bitbus ? 2 : 1) * cpu_cycles_read;
+            cpu_cycles_write_l  = (cpu_16bitbus ? 2 : 1) * cpu_cycles_write;
         }
 
         if (is486)
@@ -5947,6 +5949,15 @@ cpu_update_waitstates(void)
 
         if (cpu_s->rspeed <= 8000000)
             cpu_rom_prefetch_cycles = cpu_mem_prefetch_cycles;
+    }
+}
+
+void
+cpu_set_board_dram_waitstates(int waits)
+{
+    if (cpu_board_dram_waitstates != waits) {
+        cpu_board_dram_waitstates = waits;
+        cpu_update_waitstates();
     }
 }
 

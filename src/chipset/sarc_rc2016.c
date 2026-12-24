@@ -152,6 +152,17 @@ sarc_rc2016_read(uint16_t port, void *priv)
 }
 
 static void
+sarc_rc2016_update_timing(const sarc_rc2016_t *dev)
+{
+    const int wait_90 = !(dev->regs[0x10] & 0x10);
+    /* An experimental READY penalty for the software-selected slow mode.
+       CLK2 remains on the board's fixed oscillator. */
+    const int slow_mode = !(dev->regs[7] & 0x20);
+
+    cpu_set_board_dram_waitstates(wait_90 + slow_mode);
+}
+
+static void
 sarc_rc2016_write(uint16_t port, uint8_t value, void *priv)
 {
     sarc_rc2016_t *dev = priv;
@@ -170,9 +181,11 @@ sarc_rc2016_write(uint16_t port, uint8_t value, void *priv)
         /* The keyboard controller has its own GATE_A20 input to the SARC. */
         mem_a20_chipset = value & 2;
         mem_a20_recalc();
+        sarc_rc2016_update_timing(dev);
         if (value & 1)
             softresetx86();
-    }
+    } else if (dev->index == 0x90)
+        sarc_rc2016_update_timing(dev);
 }
 
 static void
@@ -181,6 +194,8 @@ sarc_rc2016_reset(void *priv)
     sarc_rc2016_t *dev = priv;
     dev->index = 0;
     memset(dev->regs, 0, sizeof(dev->regs));
+    /* Keep startup at the CPU profile's base timing until BIOS programs it. */
+    cpu_set_board_dram_waitstates(0);
     sarc_rc2016_remap(dev);
     mem_a20_chipset = 0;
     mem_a20_recalc();
@@ -211,6 +226,7 @@ sarc_rc2016_close(void *priv)
                      sarc_rc2016_write, NULL, NULL, priv);
     for (unsigned i = 0; i < SARC_EMS_FRAMES; i++)
         mem_mapping_disable(&dev->ems[i].mapping);
+    cpu_set_board_dram_waitstates(0);
     free(dev);
 }
 

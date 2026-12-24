@@ -37,9 +37,16 @@ The SST39SF010 flash device replaces the initial ROM mapping. Its
 programming and 4 KiB sector erase commands update the machine's private
 NVR image. The original firmware image supplies the initial flash contents.
 
-DRAM bank aliasing and electrical timing, turbo speed changes, and ISA
-refresh timing are outside the current model. The tested firmware uses the
-standard keyboard-controller path to enable A20 during the extended-memory test.
+The DRAM timing model adds the wait state selected by register 90h bit 4
+to the CPU profile's uncached memory timing. Clearing register 87h bit 5
+adds one more wait state as an experimental model of turbo-off delay on
+READY. The nominal CLK2 frequency and PIT rate stay fixed. The second
+penalty is a working assumption pending measurement. The read-only turbo
+indicators still describe a closed front-panel switch.
+
+DRAM bank aliasing, per-row RAS/CAS and ISA refresh timing require further
+characterization. The tested firmware uses the standard keyboard-controller
+path to enable A20 during the extended-memory test.
 
 ## References
 
