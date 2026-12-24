@@ -824,6 +824,12 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
 
     bus_speed = cpu_s->rspeed / cpu_s->multi;
 
+    /* The experimental 50 MHz Am386DX setting is limited to the EXP4349. */
+    if ((cpu_s->cpu_type == CPU_386DX) && (cpu_s->rspeed == 50000000) &&
+        !strcmp(cpu_family->internal_name, "am386dx") &&
+        (machine_s->init != machine_at_exp4349_init))
+        return 0;
+
     /* Require a documented bus limit for overclocked Pentium OverDrive profiles. */
     if ((cpu_s->cpu_type == CPU_P24T) && (cpu_s->rspeed > 83333333) &&
         (bus_speed > machine_s->cpu.max_bus))
