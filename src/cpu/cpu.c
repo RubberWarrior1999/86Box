@@ -694,8 +694,8 @@ cpu_is_486_upgrade(const cpu_family_t *cpu_family, const CPU *cpu_s)
     return (intel_sx || intel_dx || intel_dx4 || amd_sx || amd_dx) && (cpu_family->package & expected_package) && cpu_s->multi == expected_multi && cpu_s->rspeed >= 16000000 && cpu_s->rspeed <= 100000000;
 }
 
-uint8_t
-cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
+static uint8_t
+cpu_is_eligible_impl(const cpu_family_t *cpu_family, int cpu, int machine, int override)
 {
     const machine_t *machine_s = &machines[machine];
     const CPU       *cpu_s     = &cpu_family->cpus[cpu];
@@ -781,21 +781,8 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
             return 0;
     }
 
-    /* Limit the experimental Cyrix 3x50 MHz profile to the Shuttle Award BIOS. */
-    if (cpu_s->cpu_type == CPU_Cx5x86 && cpu_s->rspeed == 150000000 && cpu_s->multi == 3.0 &&
-        (machine_s->init != machine_at_hot433a_init ||
-         strcmp(config_get_string(machine_s->device->name, "bios", "hot433a"), "hot433a_v451pg")))
-        return 0;
-
-    /* Limit the Cyrix 4x40 MHz trial to the Biostar and Shuttle Award BIOSes. */
-    if (cpu_s->cpu_type == CPU_Cx5x86 && cpu_s->rspeed == 160000000 && cpu_s->multi == 4.0 &&
-        machine_s->init != machine_at_84xxuuda_init &&
-        (machine_s->init != machine_at_hot433a_init ||
-         strcmp(config_get_string(machine_s->device->name, "bios", "hot433a"), "hot433a_v451pg")))
-        return 0;
-
     /* Full override. */
-    if (allow_override && cpu_override > 1)
+    if (allow_override && override > 1)
         return 1;
 
     /* Add implicit CPU package compatibility. */
@@ -810,7 +797,7 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         return 0;
 
     /* Partial override. */
-    if (allow_override && cpu_override)
+    if (allow_override && override)
         return 1;
 
     /* Cyrix 6x86MX on the NuPRO 592. */
@@ -913,6 +900,49 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         return 0;
 
     return 1;
+}
+
+static int
+cpu_clock_is_eligible(const cpu_family_t *family, int machine, uint32_t hz, double multiplier)
+{
+    if (!family)
+        return 0;
+
+    for (int i = 0; family->cpus[i].cpu_type; i++) {
+        const CPU *part = &family->cpus[i];
+        if (part->rspeed == hz && part->multi == multiplier)
+            return cpu_is_eligible_impl(family, i, machine, 0);
+    }
+    return 0;
+}
+
+uint8_t
+cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
+{
+    const machine_t *machine_s = &machines[machine];
+    const CPU       *cpu_s     = &cpu_family->cpus[cpu];
+
+    if (cpu_s->cpu_type == CPU_Cx5x86) {
+        const int shuttle = machine_s->init == machine_at_hot433a_init;
+        const int award   = shuttle && !strcmp(config_get_string(machine_s->device->name, "bios", "hot433a"), "hot433a_v451pg");
+
+        if (cpu_s->rspeed == 150000000 && cpu_s->multi == 3.0 && !award)
+            return 0;
+
+        if (cpu_s->rspeed == 160000000 && cpu_s->multi == 4.0) {
+            if (shuttle) {
+                if (!award)
+                    return 0;
+            } else if (machine_s->init != machine_at_84xxuuda_init &&
+                       (machine_s->cpu.max_bus < 40000000 ||
+                        !cpu_clock_is_eligible(cpu_family, machine, 120000000, 3.0) ||
+                        !cpu_clock_is_eligible(cpu_family, machine, 133333333, 4.0) ||
+                        !cpu_clock_is_eligible(cpu_get_family("am5x86"), machine, 160000000, 4.0)))
+                return 0;
+        }
+    }
+
+    return cpu_is_eligible_impl(cpu_family, cpu, machine, cpu_override);
 }
 
 uint8_t
