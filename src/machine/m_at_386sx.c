@@ -54,6 +54,7 @@ machine_at_alseariver386sx_init(const machine_t *model)
 
     machine_at_ps2_init(model);
     device_add(&sarc_rc2016a_device);
+    device_add(&sst_flash_39sf010_device);
 
     return ret;
 }
