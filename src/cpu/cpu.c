@@ -822,12 +822,15 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         }
     }
 
-    /* Regulated Am5x86 upgrades documented on these boards. The module's
-       catalogue voltage is its 5 V input, rather than the CPU core supply. */
+    /* The regulated module's catalogue voltage is its 5 V input, rather than
+       the CPU core supply. The three extra Kingston boards are lab candidates. */
     if ((!strcmp(cpu_family->internal_name, "am5x86_sop") &&
          (machine_s->init != machine_at_monsoon_init)) ||
         (!strcmp(cpu_family->internal_name, "am5x86_tc133") &&
-         (machine_s->init != machine_at_sis401_init)) ||
+         (machine_s->init != machine_at_sis401_init) &&
+         (machine_s->init != machine_at_cs4031_init) &&
+         (machine_s->init != machine_at_av4_init) &&
+         (machine_s->init != machine_at_486vchd_init)) ||
         (!strcmp(cpu_family->internal_name, "am5x86_powerstacker") &&
          (machine_s->init != machine_at_pb410a_init)))
         return 0;
