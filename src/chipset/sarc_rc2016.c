@@ -20,9 +20,24 @@
 #include <86box/mem.h>
 #include <86box/plat_unused.h>
 
+enum {
+    SARC_EMS_PAGE_SIZE = 0x4000,
+    SARC_EMS_MASK      = SARC_EMS_PAGE_SIZE - 1,
+    SARC_EMS_FIRST     = 0xc0000,
+    SARC_EMS_WINDOWS   = 12,
+    SARC_EMS_FRAMES    = 4
+};
+
+typedef struct sarc_ems_frame_t {
+    mem_mapping_t mapping;
+    uint32_t      physical;
+    int           installed;
+} sarc_ems_frame_t;
+
 typedef struct sarc_rc2016_t {
-    uint8_t index;
-    uint8_t regs[0x11];
+    uint8_t          index;
+    uint8_t          regs[0x11];
+    sarc_ems_frame_t ems[SARC_EMS_FRAMES];
 } sarc_rc2016_t;
 
 static void
@@ -46,6 +61,63 @@ sarc_rc2016_shadow(const sarc_rc2016_t *dev)
     const int read = (sys_shadow && (regs[2] & 0x10)) ? MEM_READ_INTERNAL : MEM_READ_EXTANY;
     const int write = (sys_shadow && (regs[2] & 0x20)) ? MEM_WRITE_INTERNAL : MEM_WRITE_EXTANY;
     mem_set_mem_state_both(0xf0000, 0x10000, read | write);
+}
+
+static uint8_t
+sarc_ems_read(uint32_t addr, void *priv)
+{
+    const sarc_ems_frame_t *frame = priv;
+
+    if (!frame->installed)
+        return 0xff;
+
+    return mem_read_ram(frame->physical + (addr & SARC_EMS_MASK), NULL);
+}
+
+static void
+sarc_ems_write(uint32_t addr, uint8_t value, void *priv)
+{
+    const sarc_ems_frame_t *frame = priv;
+
+    if (frame->installed)
+        mem_write_ram(frame->physical + (addr & SARC_EMS_MASK), value, NULL);
+}
+
+static void
+sarc_rc2016_remap(sarc_rc2016_t *dev)
+{
+    uint8_t claimed[SARC_EMS_WINDOWS] = { 0 };
+
+    for (unsigned i = 0; i < SARC_EMS_FRAMES; i++) {
+        const unsigned config = dev->regs[8 + i * 2];
+        const unsigned window = config & 0x0f;
+
+        mem_mapping_disable(&dev->ems[i].mapping);
+        if (window < SARC_EMS_WINDOWS && (config >> 6) != 0)
+            claimed[window]++;
+    }
+
+    sarc_rc2016_shadow(dev);
+    for (unsigned i = 0; i < SARC_EMS_FRAMES; i++) {
+        sarc_ems_frame_t *frame = &dev->ems[i];
+        const unsigned    config = dev->regs[8 + i * 2];
+        const unsigned    window = config & 0x0f;
+        const unsigned    mode = config >> 6;
+        const uint32_t    addr = SARC_EMS_FIRST + window * SARC_EMS_PAGE_SIZE;
+
+        /* Window encodings C–F and simultaneous claims are undocumented. */
+        if (window >= SARC_EMS_WINDOWS || claimed[window] != 1)
+            continue;
+
+        if (mode == 2) {
+            mem_set_mem_state_both(addr, SARC_EMS_PAGE_SIZE, MEM_READ_EXTERNAL | MEM_WRITE_EXTERNAL);
+        } else if (mode == 3) {
+            frame->physical = ((uint32_t) dev->regs[9 + i * 2] << 16) | ((config & 0x30) << 10);
+            frame->installed = frame->physical + SARC_EMS_PAGE_SIZE <= (uint32_t) mem_size * 1024;
+            mem_set_mem_state_both(addr, SARC_EMS_PAGE_SIZE, MEM_READ_INTERNAL | MEM_WRITE_INTERNAL);
+            mem_mapping_set_addr(&frame->mapping, addr, SARC_EMS_PAGE_SIZE);
+        }
+    }
     flushmmucache();
 }
 
@@ -76,8 +148,8 @@ sarc_rc2016_write(uint16_t port, uint8_t value, void *priv)
         return;
 
     dev->regs[dev->index - 0x80] = value;
-    if (dev->index <= 0x85)
-        sarc_rc2016_shadow(dev);
+    if (dev->index <= 0x85 || (dev->index >= 0x88 && dev->index <= 0x8f))
+        sarc_rc2016_remap(dev);
     else if (dev->index == 0x87) {
         dev->regs[7] &= 0xfe;
         /* The keyboard controller has its own GATE_A20 input to the SARC. */
@@ -94,7 +166,7 @@ sarc_rc2016_reset(void *priv)
     sarc_rc2016_t *dev = priv;
     dev->index = 0;
     memset(dev->regs, 0, sizeof(dev->regs));
-    sarc_rc2016_shadow(dev);
+    sarc_rc2016_remap(dev);
     mem_a20_chipset = 0;
     mem_a20_recalc();
 }
@@ -103,6 +175,12 @@ static void *
 sarc_rc2016_init(UNUSED(const device_t *info))
 {
     sarc_rc2016_t *dev = calloc(1, sizeof(sarc_rc2016_t));
+    for (unsigned i = 0; i < SARC_EMS_FRAMES; i++) {
+        sarc_ems_frame_t *frame = &dev->ems[i];
+
+        mem_mapping_add(&frame->mapping, 0, 0, sarc_ems_read, NULL, NULL,
+                        sarc_ems_write, NULL, NULL, NULL, MEM_MAPPING_INTERNAL, frame);
+    }
     sarc_rc2016_reset(dev);
     io_sethandler(0x0022, 0x0002, sarc_rc2016_read, NULL, NULL,
                   sarc_rc2016_write, NULL, NULL, dev);
@@ -112,9 +190,13 @@ sarc_rc2016_init(UNUSED(const device_t *info))
 static void
 sarc_rc2016_close(void *priv)
 {
+    sarc_rc2016_t *dev = priv;
+
     io_removehandler(0x0022, 0x0002, sarc_rc2016_read, NULL, NULL,
                      sarc_rc2016_write, NULL, NULL, priv);
-    free(priv);
+    for (unsigned i = 0; i < SARC_EMS_FRAMES; i++)
+        mem_mapping_disable(&dev->ems[i].mapping);
+    free(dev);
 }
 
 const device_t sarc_rc2016a_device = {

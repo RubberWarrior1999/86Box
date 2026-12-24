@@ -23,11 +23,20 @@ and then CCh for the first 32 KiB of the video ROM. In both paths the
 first stage allows ROM reads and routes writes to RAM.
 
 The PC/AT core provides the PICs, PIT, DMA, RTC and memory. The model
-uses the configured RAM size and preserves the DRAM/EMS register values
-for firmware readback. EMS page mapping, DRAM bank aliasing and electrical
-timing, turbo speed changes, ISA refresh timing and flash programming
-are outside the current model. The tested firmware uses the standard
-keyboard-controller path to enable A20 during the extended-memory test.
+uses the configured RAM size. Registers 88h–8Fh can map 16 KiB of DRAM
+or select the AT bus for the corresponding aperture in C0000h–EFFFFh.
+Disabling a frame restores normal shadow and device decoding. An enabled
+DRAM frame outside installed memory reads FFh and drops writes.
+The system-BIOS alias mode, overlapping frame definitions, and window
+encodings Ch–Fh need further hardware characterization.
+
+The SST39SF010 flash device replaces the initial ROM mapping. Its
+programming and 4 KiB sector erase commands update the machine's private
+NVR image. The original firmware image supplies the initial flash contents.
+
+DRAM bank aliasing and electrical timing, turbo speed changes, and ISA
+refresh timing are outside the current model. The tested firmware uses the
+standard keyboard-controller path to enable A20 during the extended-memory test.
 
 ## References
 
