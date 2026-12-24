@@ -49,6 +49,7 @@ extern uint8_t lm78_isa_read(uint16_t port, void *priv);
 extern uint8_t lm78_as99127f_read(void *priv, uint8_t reg);
 extern uint8_t lm78_as99127f_write(void *priv, uint8_t reg, uint8_t val);
 extern void    lm78_isa_write(uint16_t port, uint8_t val, void *priv);
+extern void    lm78_set_vid(void *priv, uint8_t vid);
 extern void    sis5595_dam_set_dxp(void *priv, uint8_t dxp);
 
 /* hwm_vt82c686.c */

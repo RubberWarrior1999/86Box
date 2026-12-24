@@ -73,6 +73,8 @@ typedef struct lm78_t {
     };
     uint8_t addr_register;
     uint8_t data_register;
+    uint8_t vid_pins;
+    uint8_t vid_connected;
 
     uint8_t i2c_addr : 7;
     uint8_t i2c_state : 1;
@@ -345,6 +347,17 @@ lm78_i2c_start(UNUSED(void *bus), UNUSED(uint8_t addr), UNUSED(uint8_t read), vo
     return 1;
 }
 
+void
+lm78_set_vid(void *priv, uint8_t vid)
+{
+    lm78_t *dev = (lm78_t *) priv;
+
+    if (dev) {
+        dev->vid_pins      = vid & 0x1f;
+        dev->vid_connected = 1;
+    }
+}
+
 static uint8_t
 sis5595_dam_read(lm78_t *dev, uint8_t reg)
 {
@@ -429,8 +442,13 @@ lm78_read(lm78_t *dev, uint8_t reg, uint8_t bank)
             ret = LM78_RPM_TO_REG(dev->values->fans[reg & 3], 1 << ret);
         } else if ((reg == 0x4f) && (dev->local & LM78_WINBOND)) /* two-byte vendor ID register */
             ret = (dev->regs[0x4e] & 0x80) ? (uint8_t) (LM78_WINBOND_VENDOR_ID >> 8) : (uint8_t) LM78_WINBOND_VENDOR_ID;
-        else
+        else {
             ret = dev->regs[masked_reg];
+            if (dev->vid_connected && (reg == 0x47))
+                ret = (ret & 0xf0) | (dev->vid_pins & 0x0f);
+            else if (dev->vid_connected && (reg == 0x49))
+                ret = (ret & 0xfe) | (dev->vid_pins >> 4);
+        }
     }
 
     lm78_log("LM78: read(%02X, %d) = %02X\n", reg, bank, ret);

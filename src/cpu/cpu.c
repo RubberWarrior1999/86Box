@@ -676,6 +676,34 @@ cpu_get_family(const char *internal_name)
 }
 
 static int
+cpu_family_is_ezra(const cpu_family_t *family)
+{
+    return !strcmp(family->internal_name, "c3_ezra");
+}
+
+static int
+cpu_family_is_samuel2(const cpu_family_t *family)
+{
+    return !strcmp(family->internal_name, "c3_samuel2");
+}
+
+static int
+cpu_family_is_c3_model7(const cpu_family_t *family)
+{
+    return cpu_family_is_ezra(family) || cpu_family_is_samuel2(family);
+}
+
+static uint32_t
+cpu_c3_reset_fcr(const cpu_family_t *family)
+{
+    if (cpu_family_is_c3_model7(family))
+        return 0x903b9280; /* Samuel 2 and Ezra datasheets, Appendix A. */
+
+    return (1 << 7) | (1 << 8) | (1 << 9) | (1 << 12) | (1 << 16) | (1 << 18) |
+           (1 << 19) | (1 << 20) | (1 << 21);
+}
+
+static int
 cpu_is_486_upgrade(const cpu_family_t *cpu_family, const CPU *cpu_s)
 {
     const char *family   = cpu_family->internal_name;
@@ -799,6 +827,11 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
     /* Partial override. */
     if (allow_override && cpu_override)
         return 1;
+
+    /* The C3 additions have only been checked on the CUV4X-LS. */
+    if (cpu_family_is_c3_model7(cpu_family) &&
+        (machine_s->init != machine_at_cuv4xls_init))
+        return 0;
 
     /* Cyrix 6x86MX on the NuPRO 592. */
     if (((cpu_s->cyrix_id & 0xff00) == 0x0400) && (machine_s->init == machine_at_nupro592_init))
@@ -2726,7 +2759,7 @@ cpu_set(void)
             timing_misaligned = 2;
 
             cpu_features = CPU_FEATURE_RDTSC | CPU_FEATURE_MMX | CPU_FEATURE_MSR | CPU_FEATURE_CR4 | CPU_FEATURE_3DNOW;
-            msr.fcr      = (1 << 7) | (1 << 8) | (1 << 9) | (1 << 12) | (1 << 16) | (1 << 18) | (1 << 19) | (1 << 20) | (1 << 21);
+            msr.fcr      = cpu_c3_reset_fcr(cpu_f);
             cpu_CR4_mask = CR4_TSD | CR4_DE | CR4_MCE | CR4_PCE | CR4_PGE;
             /* VME, PVI and PSE are always 0, and setting them is no #GP */
             cpu_CR4_ignore = CR4_VME | CR4_PVI | CR4_PSE;
@@ -3590,7 +3623,12 @@ cpu_CPUID(void)
                 EAX = EBX = ECX = EDX = 0;
             break;
 
-        case CPU_CYRIX3S:
+        case CPU_CYRIX3S: {
+            const int is_ezra    = cpu_family_is_ezra(cpu_f);
+            const int is_samuel2 = cpu_family_is_samuel2(cpu_f);
+            const int has_l2     = is_ezra || is_samuel2;
+            const int has_cx8    = cpu_has_feature(CPU_FEATURE_CX8);
+
             switch (EAX) {
                 case 0:
                     EAX = 0x00000001;
@@ -3607,39 +3645,57 @@ cpu_CPUID(void)
                 case 1:
                     EAX = ((msr.fcr2 & 0x0ff0) ? ((msr.fcr2 & 0x0ff0) | (CPUID & 0xf00f)) : CPUID);
                     EBX = ECX = 0;
-                    EDX       = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MCE | CPUID_MMX | CPUID_MTRR;
-                    if (cpu_has_feature(CPU_FEATURE_CX8))
+                    EDX       = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
+                    if (!is_ezra)
+                        EDX |= CPUID_MCE;
+                    if (has_cx8)
                         EDX |= CPUID_CMPXCHG8B;
                     if (msr.fcr & (1 << 7))
                         EDX |= CPUID_PGE;
                     break;
                 case 0x80000000:
-                    EAX = 0x80000005;
+                    EAX = has_l2 ? 0x80000006 : 0x80000005;
+                    if (has_l2)
+                        EBX = ECX = EDX = 0;
                     break;
                 case 0x80000001:
                     EAX = CPUID;
-                    EDX = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MCE | CPUID_MMX | CPUID_MTRR | CPUID_3DNOW;
-                    if (cpu_has_feature(CPU_FEATURE_CX8))
+                    EDX = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
+                    if (!is_ezra)
+                        EDX |= CPUID_MCE;
+                    if (has_l2)
+                        EBX = ECX = 0;
+                    if (!has_l2 || (msr.fcr & (1 << 20)))
+                        EDX |= CPUID_3DNOW;
+                    if (has_cx8)
                         EDX |= CPUID_CMPXCHG8B;
                     if (msr.fcr & (1 << 7))
                         EDX |= CPUID_PGE;
                     break;
                 case 0x80000002:      /* Processor name string */
-                    EAX = 0x20414956; /* VIA Samuel */
-                    EBX = 0x756d6153;
-                    ECX = 0x00006c65;
+                    EAX = 0x20414956; /* VIA */
+                    EBX = is_ezra ? 0x61727a45 : 0x756d6153; /* Ezra / Samuel */
+                    ECX = is_ezra ? 0 : (is_samuel2 ? 0x32206c65 : 0x00006c65);
                     EDX = 0x00000000;
                     break;
                 case 0x80000005:      /* Cache information */
                     EBX = 0x08800880; /* TLBs */
                     ECX = 0x40040120; /* L1 data cache */
                     EDX = 0x40040120; /* L1 instruction cache: 64 KB, 4-way (Table 3-5) */
+                    if (has_l2)
+                        EAX = 0;
+                    break;
+                case 0x80000006:
+                    EAX = EBX = EDX = 0;
+                    /* 64 KiB, 4-way unified L2, 32-byte lines (VIA, Table 3-6). */
+                    ECX = has_l2 ? 0x40040120 : 0;
                     break;
                 default:
                     EAX = EBX = ECX = EDX = 0;
                     break;
             }
             break;
+        }
     }
 }
 
@@ -3728,8 +3784,7 @@ cpu_ven_reset(void)
             break;
 
         case CPU_CYRIX3S:
-            msr.fcr = (1 << 7) | (1 << 8) | (1 << 9) | (1 << 12) | (1 << 16) | (1 << 18) | (1 << 19) |
-                      (1 << 20) | (1 << 21);
+            msr.fcr = cpu_c3_reset_fcr(cpu_f);
             break;
     }
 }
@@ -3869,8 +3924,22 @@ cpu_RDMSR(void)
                     break;
                 /* EBL_CR_POWERON - Processor Hard Power-On Configuration */
                 case 0x2a:
-                    EAX = 0xc4000000;
                     EDX = 0;
+                    if (cpu_family_is_c3_model7(cpu_f)) {
+                        /* EBL_CR_POWERON readback encodings, indexed by half steps from 4x. */
+                        static const uint8_t bf_codes[] = {
+                            0x2, 0x6, 0x0, 0x4, 0xb, 0xf, 0x9, 0xd, 0xa, 0xe, 0x8, 0x7, 0x3
+                        };
+                        const int ratio_index = (int) (cpu_dmulti * 2) - 8;
+                        const uint32_t bf = (ratio_index >= 0 && ratio_index < (int) sizeof(bf_codes))
+                                                ? bf_codes[ratio_index] : 0;
+
+                        /* BSEL is 01 at 133 MHz and 10 at 100 MHz. */
+                        const uint32_t bsel = (cpu_busspeed >= 120000000) ? 1 : 2;
+                        EAX = 0xc4000000 | (bf << 22) | (bsel << 18);
+                        break;
+                    }
+                    EAX = 0xc4000000;
                     if (cpu_dmulti == 3)
                         EAX |= ((0 << 25) | (0 << 24) | (0 << 23) | (1 << 22));
                     else if (cpu_dmulti == 3.5)
