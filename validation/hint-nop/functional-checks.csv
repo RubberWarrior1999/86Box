@@ -1,0 +1,9 @@
+machine,cpu,mhz,engine,guest_marker,guest_ms,status,screenshot
+84xxuuda,Cx5x86,120,interpreter,UMOV NOP OK,14863,PASS,UMOV-Cx5x86-interpreter.png
+84xxuuda,Am5x86,160,interpreter,UMOV MOV OK,14965,PASS,UMOV-Am5x86-interpreter.png
+84xxuuda,Cx5x86,120,dynarec,UMOV NOP OK,14865,PASS,UMOV-Cx5x86-dynarec.png
+84xxuuda,Am5x86,160,dynarec,UMOV MOV OK,14768,PASS,UMOV-Am5x86-dynarec.png
+exp4349,Cx5x86,120,interpreter,CHICONY DOS READY,12174,PASS,EXP4349-interpreter.png
+exp4349,Cx5x86,120,dynarec,CHICONY DOS READY,12174,PASS,EXP4349-dynarec.png
+tg486gp,Cx5x86,120,interpreter,CHICONY DOS READY,15948,PASS,TriGem-Talent-PCI-interpreter.png
+tg486gp,Cx5x86,120,dynarec,CHICONY DOS READY,15946,PASS,TriGem-Talent-PCI-dynarec.png
