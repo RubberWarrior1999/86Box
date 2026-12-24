@@ -111,6 +111,8 @@ extern int io_turbo_throttle;
 #define IO_STR_CYCLES(port, cycles) (IO_TURBO(port) ? 1 : (cycles))
 
 extern void io_set_turbo(uint16_t port, int turbo);
+/* Optional board timing. Return a cycle charge, or -1 for the normal path. */
+extern void io_set_bus_timing(int (*timing)(uint16_t port, unsigned width, unsigned handled, void *priv), void *priv);
 
 extern uint8_t  inb(uint16_t port);
 extern void     outb(uint16_t port, uint8_t val);

@@ -16,8 +16,10 @@
 #include <86box/86box.h>
 #include "cpu.h"
 #include <86box/device.h>
+#include <86box/timer.h>
 #include <86box/io.h>
 #include <86box/mem.h>
+#include <86box/pit.h>
 #include <86box/plat_unused.h>
 
 enum {
@@ -29,7 +31,9 @@ enum {
     SARC_FLASH_BASE   = 0xfe0000,
     SARC_FLASH_MASK   = 0x1ffff,
     SARC_DRAM_BANKS   = 2,
-    SARC_DRAM_RANGES  = 2
+    SARC_DRAM_RANGES  = 2,
+    SARC_XTAL_HZ      = 14318180,
+    SARC_ISA_HZ       = SARC_XTAL_HZ / 2
 };
 
 typedef struct sarc_ems_frame_t {
@@ -51,7 +55,71 @@ typedef struct sarc_rc2016_t {
     sarc_dram_window_t dram[SARC_DRAM_BANKS][SARC_DRAM_RANGES];
     unsigned           banks;
     uint32_t           bank_bytes;
+    pc_timer_t         dram_refresh;
+    uint64_t           refresh_period;
+    int                refresh_clocks;
+    int                turbo_switch;
 } sarc_rc2016_t;
+
+/* The system PIT callback receives its PIT instance. */
+static sarc_rc2016_t *sarc_active;
+
+static int
+sarc_isa_clocks(unsigned half_bclk)
+{
+    return (int) (((uint64_t) cpu_s->rspeed * half_bclk + SARC_XTAL_HZ - 1) / SARC_XTAL_HZ);
+}
+
+static int
+sarc_isa_io_timing(uint16_t port, unsigned width, unsigned handled, UNUSED(void *priv))
+{
+    /* The Alsea River's chipset, RTC and 8042 occupy the onboard low I/O
+       range. Card I/O uses the 7.15909 MHz bus. An unclaimed transfer or
+       a byte-handler fallback uses byte strobes. */
+    if (port < 0x100)
+        return -1;
+
+    const int word = width != 1 && !(port & 1) && (handled & 6) && !(handled & 1);
+    const unsigned strobes = word ? width / 2 : width;
+    const unsigned pulse = word ? 3 : 9;
+
+    return sarc_isa_clocks(strobes * pulse);
+}
+
+static void
+sarc_dram_refresh(void *priv)
+{
+    sarc_rc2016_t *dev = priv;
+
+    timer_advance_u64(&dev->dram_refresh, dev->refresh_period);
+    cpu_bus_stall(dev->refresh_clocks);
+}
+
+static void
+sarc_isa_refresh(int new_out, int old_out, void *priv)
+{
+    pit_refresh_timer_at(new_out, old_out, priv);
+    /* Model ISA bus occupancy separately from the AT port 61h latch. */
+    if (sarc_active && new_out && !old_out && !(sarc_active->regs[7] & 0x80))
+        cpu_bus_stall(sarc_isa_clocks(4));
+}
+
+static void
+sarc_rc2016_refresh_timing(void *priv)
+{
+    sarc_rc2016_t *dev = priv;
+    const unsigned reg = dev->regs[6];
+    const unsigned divisor = 1u << ((reg >> 4) & 3);
+    const unsigned burst = 1 + (reg >> 6);
+    const unsigned precharge = (reg & 3) == 1 ? 3 : 2;
+
+    /* Independent DRAM timer. Model one row strobe plus the selected
+       precharge per refresh in the burst. */
+    dev->refresh_clocks = burst * (1 + precharge);
+    dev->refresh_period = (uint64_t) (TIMER_USEC * (216000000.0 / SARC_XTAL_HZ) * divisor);
+    if (dev->refresh_period > 0)
+        timer_set_delay_u64(&dev->dram_refresh, dev->refresh_period);
+}
 
 static uint32_t
 sarc_dram_addr(uint32_t addr, const sarc_dram_window_t *window)
@@ -234,9 +302,9 @@ sarc_rc2016_read(uint16_t port, void *priv)
     if (dev->index < 0x80 || dev->index > 0x90)
         return 0xff;
     if (dev->index == 0x80)
-        return 0x01 | (hasfpu ? 0x08 : 0);
+        return 0x01 | (hasfpu ? 0x08 : 0) | (dev->turbo_switch ? 0 : 0x10);
     if (dev->index == 0x90)
-        return dev->regs[0x10] | 0x40;
+        return (dev->regs[0x10] & 0xbf) | (dev->turbo_switch ? 0x40 : 0);
     return dev->regs[dev->index - 0x80];
 }
 
@@ -244,11 +312,14 @@ static void
 sarc_rc2016_update_timing(const sarc_rc2016_t *dev)
 {
     const int wait_90 = !(dev->regs[0x10] & 0x10);
+    const int extended_ras = !!(dev->regs[0x10] & 8);
+    const int short_ras = (dev->regs[6] & 0x0c) == 4;
+    const int long_precharge = (dev->regs[6] & 3) == 1;
     /* An experimental READY penalty for the software-selected slow mode.
        CLK2 remains on the board's fixed oscillator. */
-    const int slow_mode = !(dev->regs[7] & 0x20);
+    const int slow_mode = !dev->turbo_switch || !(dev->regs[7] & 0x20);
 
-    cpu_set_board_dram_waitstates(wait_90 + slow_mode);
+    cpu_set_board_dram_waitstates(wait_90 + slow_mode + extended_ras + long_precharge - short_ras);
 }
 
 static void
@@ -267,7 +338,10 @@ sarc_rc2016_write(uint16_t port, uint8_t value, void *priv)
         sarc_rc2016_dram(dev, 1);
     if (dev->index <= 0x85 || (dev->index >= 0x88 && dev->index <= 0x8f))
         sarc_rc2016_remap(dev);
-    else if (dev->index == 0x87) {
+    else if (dev->index == 0x86) {
+        sarc_rc2016_refresh_timing(dev);
+        sarc_rc2016_update_timing(dev);
+    } else if (dev->index == 0x87) {
         dev->regs[7] &= 0xfe;
         /* The keyboard controller has its own GATE_A20 input to the SARC. */
         mem_a20_chipset = value & 2;
@@ -287,6 +361,7 @@ sarc_rc2016_reset(void *priv)
     memset(dev->regs, 0, sizeof(dev->regs));
     /* Keep startup at the CPU profile's base timing until BIOS programs it. */
     cpu_set_board_dram_waitstates(0);
+    sarc_rc2016_refresh_timing(dev);
     if (dev->banks)
         sarc_rc2016_dram(dev, 0);
     sarc_rc2016_remap(dev);
@@ -298,6 +373,8 @@ static void *
 sarc_rc2016_init(UNUSED(const device_t *info))
 {
     sarc_rc2016_t *dev = calloc(1, sizeof(sarc_rc2016_t));
+    dev->turbo_switch = device_get_config_int("turbo_switch");
+    timer_add(&dev->dram_refresh, sarc_dram_refresh, dev, 0);
 
     /* The RAM selector gives capacity, not SIMM population. Pick one of
        the documented populations when two yield the same capacity. */
@@ -334,6 +411,9 @@ sarc_rc2016_init(UNUSED(const device_t *info))
                         sarc_ems_write, NULL, NULL, NULL, MEM_MAPPING_INTERNAL, frame);
     }
     sarc_rc2016_reset(dev);
+    sarc_active = dev;
+    pit_devs[0].set_out_func(pit_devs[0].data, 1, sarc_isa_refresh);
+    io_set_bus_timing(sarc_isa_io_timing, dev);
     io_sethandler(0x0022, 0x0002, sarc_rc2016_read, NULL, NULL,
                   sarc_rc2016_write, NULL, NULL, dev);
     return dev;
@@ -346,6 +426,10 @@ sarc_rc2016_close(void *priv)
 
     io_removehandler(0x0022, 0x0002, sarc_rc2016_read, NULL, NULL,
                      sarc_rc2016_write, NULL, NULL, priv);
+    io_set_bus_timing(NULL, NULL);
+    pit_devs[0].set_out_func(pit_devs[0].data, 1, pit_refresh_timer_at);
+    sarc_active = NULL;
+    timer_disable(&dev->dram_refresh);
     for (unsigned i = 0; i < SARC_EMS_FRAMES; i++)
         mem_mapping_disable(&dev->ems[i].mapping);
     for (unsigned bank = 0; bank < dev->banks; bank++)
@@ -354,6 +438,16 @@ sarc_rc2016_close(void *priv)
     cpu_set_board_dram_waitstates(0);
     free(dev);
 }
+
+static const device_config_t sarc_rc2016_config[] = {
+    {
+        .name        = "turbo_switch",
+        .description = "Front-panel Turbo switch",
+        .type        = CONFIG_BINARY,
+        .default_int = 1
+    },
+    { .type = CONFIG_END }
+};
 
 const device_t sarc_rc2016a_device = {
     .name          = "SARC RC2016A",
@@ -364,7 +458,7 @@ const device_t sarc_rc2016a_device = {
     .close         = sarc_rc2016_close,
     .reset         = sarc_rc2016_reset,
     .available     = NULL,
-    .speed_changed = NULL,
+    .speed_changed = sarc_rc2016_refresh_timing,
     .force_redraw  = NULL,
-    .config        = NULL
+    .config        = sarc_rc2016_config
 };

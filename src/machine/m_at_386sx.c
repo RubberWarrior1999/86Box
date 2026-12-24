@@ -53,6 +53,7 @@ machine_at_alseariver386sx_init(const machine_t *model)
         return ret;
 
     machine_at_ps2_init(model);
+    cpu_set_isa_speed(7159090); /* ISA BCLK is half the 14.31818 MHz crystal. */
     device_add(&sarc_rc2016a_device);
     device_add(&sst_flash_39sf010_device);
 

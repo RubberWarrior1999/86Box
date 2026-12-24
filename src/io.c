@@ -86,6 +86,30 @@ static uint8_t    io_claimed[NPORTS / 8];
    no I/O delay on a served port, or -2. machines[].init never changes for
    an index, so an equal machine needs no second look. */
 static int io_fast_machine = -2;
+static int (*io_bus_timing)(uint16_t port, unsigned width, unsigned handled, void *priv);
+static void *io_bus_timing_priv;
+
+void
+io_set_bus_timing(int (*timing)(uint16_t port, unsigned width, unsigned handled, void *priv), void *priv)
+{
+    io_bus_timing = timing;
+    io_bus_timing_priv = priv;
+    io_fast_machine = -2;
+}
+
+static int
+io_apply_bus_timing(uint16_t port, unsigned width, unsigned handled)
+{
+    if (io_bus_timing != NULL) {
+        const int clocks = io_bus_timing(port, width, handled, io_bus_timing_priv);
+
+        if (clocks >= 0) {
+            cycles -= clocks;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 #ifdef ENABLE_IO_LOG
 uint8_t io_do_log = ENABLE_IO_LOG;
@@ -139,7 +163,7 @@ io_init(void)
     memset(io_claims, 0x00, sizeof(io_claims));
     memset(io_claimed, 0x00, sizeof(io_claimed));
 
-    io_fast_machine = -2;
+    io_set_bus_timing(NULL, NULL);
 }
 
 void
@@ -486,8 +510,8 @@ inb_slow(uint16_t port)
     delay = (machines[m].init == machine_xt_ibm5550_init) ||
             (machines[m].init == machine_xt_ibm5550m_init) ||
             (machines[m].init == machine_xt_ibm5535_init);
-    io_fast_machine = delay ? -2 : m;
-    if (!cpu_pc98_vx_bus_active() && (!found || delay))
+    io_fast_machine = (delay || io_bus_timing != NULL) ? -2 : m;
+    if (!io_apply_bus_timing(port, 1, found) && !cpu_pc98_vx_bus_active() && (!found || delay))
         cycles -= io_delay;
 
     /* TriGem 486-BIOS MHz output. */
@@ -590,7 +614,7 @@ outb(uint16_t port, uint8_t val)
         }
     }
 
-    if (!cpu_pc98_vx_bus_active() && (!found || (port == 0x84))) {
+    if (!io_apply_bus_timing(port, 1, found) && !cpu_pc98_vx_bus_active() && (!found || (port == 0x84))) {
         cycles -= io_delay;
 #ifdef USE_DYNAREC
         if (cpu_use_dynarec && ((port == 0x84) || (port == 0xeb) || (port == 0xed)))
@@ -685,7 +709,7 @@ inw(uint16_t port)
             amstrad_latch = AMSTRAD_SW9 | 0x80000000;
     }
 
-    if (!cpu_pc98_vx_bus_active() && (!found || (port == 0x84) ||
+    if (!io_apply_bus_timing(port, 2, found) && !cpu_pc98_vx_bus_active() && (!found || (port == 0x84) ||
         (machines[machine].init == machine_xt_ibm5550_init) ||
         (machines[machine].init == machine_xt_ibm5550m_init) ||
         (machines[machine].init == machine_xt_ibm5535_init))) {
@@ -772,7 +796,7 @@ outw(uint16_t port, uint16_t val)
         }
     }
 
-    if (!cpu_pc98_vx_bus_active() && !found) {
+    if (!io_apply_bus_timing(port, 2, found) && !cpu_pc98_vx_bus_active() && !found) {
         cycles -= (io_delay * (io_delay_multi ? 2 : 1));
 #ifdef USE_DYNAREC
         if (cpu_use_dynarec && ((port == 0xeb) || (port == 0xed)))
@@ -899,7 +923,7 @@ inl(uint16_t port)
             amstrad_latch = AMSTRAD_SW9 | 0x80000000;
     }
 
-    if (!cpu_pc98_vx_bus_active() && (!found ||
+    if (!io_apply_bus_timing(port, 4, found) && !cpu_pc98_vx_bus_active() && (!found ||
         (machines[machine].init == machine_xt_ibm5550_init) ||
         (machines[machine].init == machine_xt_ibm5550m_init) ||
         (machines[machine].init == machine_xt_ibm5535_init)))
@@ -998,7 +1022,7 @@ outl(uint16_t port, uint32_t val)
         }
     }
 
-    if (!cpu_pc98_vx_bus_active() && !found) {
+    if (!io_apply_bus_timing(port, 4, found) && !cpu_pc98_vx_bus_active() && !found) {
         cycles -= (io_delay * (io_delay_multi ? 4 : 1));
 #ifdef USE_DYNAREC
         if (cpu_use_dynarec && ((port == 0xeb) || (port == 0xed)))

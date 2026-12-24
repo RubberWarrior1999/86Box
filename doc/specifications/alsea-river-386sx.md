@@ -14,8 +14,8 @@ at 33 MHz with 4 MiB of RAM.
 
 ## Chipset model
 
-The model exposes the indexed registers at 22h/23h. It implements the
-FPU status bits, fixed turbo-on status, shadow RAM selection, the chipset A20 request
+The model exposes the indexed registers at 22h/23h. It implements FPU status,
+front-panel Turbo switch status, shadow RAM selection, the chipset A20 request
 and CPU reset. The keyboard controller retains its separate A20 request.
 In the Award POST, register 82h moves from 0Fh to 2Fh and then 3Fh while
 copying and switching the system ROM. Register 83h moves from 00h to C0h
@@ -45,14 +45,23 @@ The SST39SF010 flash device replaces the initial ROM mapping. Its
 programming and 4 KiB sector erase commands update the machine's private
 NVR image. The original firmware image supplies the initial flash contents.
 
-The DRAM timing model adds the wait state selected by register 90h bit 4
-to the CPU profile's uncached memory timing. Clearing register 87h bit 5
-adds one more wait state as an experimental model of turbo-off delay on
-READY. The nominal CLK2 frequency and PIT rate stay fixed. The second
-penalty is a working assumption pending measurement. The read-only turbo
-indicators still describe a closed front-panel switch.
+The DRAM timing model accounts for the wait state and RAS-to-CAS settings
+in 90h, the RAS-to-CAS and precharge settings in 86h, and the refresh rate
+and burst length in 86h. It approximates the total time in CPU clocks.
+The front-panel Turbo switch setting drives 80h bit 4 and 90h bit 6. An
+open switch or a clear 87h bit 5 adds a provisional READY wait. The LED
+control in 87h bit 4 remains readable independently. CLK2 and the PIT rate
+stay fixed in the model.
 
-Per-row RAS/CAS and ISA refresh timing require further characterization.
+ISA BCLK is 7.15909 MHz. The I/O timing model uses 4.5 BCLK for a byte
+strobe and 1.5 BCLK for an aligned word strobe. It estimates transfer widths
+from the I/O handler and relies on the expansion device's existing memory
+timing. ISA refresh is modeled as bus occupancy on PIT channel 1 when
+87h bit 7 is clear, independent of the port 61h indicator. Award 4.50 Setup
+programs this polarity. The PIT trigger and the length of the bus grant
+require hardware confirmation. Bit 6 of 87h remains a latch pending a
+description or measurement of the ATBUS stepping effect.
+
 The tested firmware uses the standard keyboard-controller path to enable
 A20 during the extended-memory test.
 
