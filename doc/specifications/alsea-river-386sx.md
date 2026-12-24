@@ -22,8 +22,16 @@ copying and switching the system ROM. Register 83h moves from 00h to C0h
 and then CCh for the first 32 KiB of the video ROM. In both paths the
 first stage allows ROM reads and routes writes to RAM.
 
-The PC/AT core provides the PICs, PIT, DMA, RTC and memory. The model
-uses the configured RAM size. Registers 88h–8Fh can map 16 KiB of DRAM,
+The PC/AT core provides the PICs, PIT, DMA, RTC and memory. Register 81h
+selects the number of visible banks and limits their addressable size. For
+documented total capacities from 512 KiB to 16 MiB, the model uses one
+representative SIMM population per capacity (two banks at 1, 4, and 16 MiB).
+It clips the programmed span to each populated bank and maps the banks
+consecutively, preserving the ISA memory hole and the reset ROM. This is
+a decoded-bank model. It leaves undocumented physical row/column wrap
+unmodeled. Other RAM sizes continue using the flat PC/AT mapping.
+
+Registers 88h–8Fh can map 16 KiB of DRAM,
 select the AT bus, or alias live system flash into C0000h–EFFFFh.
 Disabling a frame restores normal shadow and device decoding. An enabled
 DRAM frame outside installed memory reads FFh and drops writes.
@@ -44,9 +52,9 @@ READY. The nominal CLK2 frequency and PIT rate stay fixed. The second
 penalty is a working assumption pending measurement. The read-only turbo
 indicators still describe a closed front-panel switch.
 
-DRAM bank aliasing, per-row RAS/CAS and ISA refresh timing require further
-characterization. The tested firmware uses the standard keyboard-controller
-path to enable A20 during the extended-memory test.
+Per-row RAS/CAS and ISA refresh timing require further characterization.
+The tested firmware uses the standard keyboard-controller path to enable
+A20 during the extended-memory test.
 
 ## References
 
