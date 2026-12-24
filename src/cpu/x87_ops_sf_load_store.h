@@ -1303,6 +1303,9 @@ sf_FSTPe_a16(uint32_t fetchdat)
         }
     } else {
         save_reg = FPU_read_regi(0);
+        /* The original 83D87 normalizes pseudo-denormals on FSTP m80. */
+        if (fpu_type == FPU_CX83D87 && !(save_reg.signExp & 0x7fff) && (save_reg.signif >> 63))
+            save_reg.signExp |= 1;
     }
     writememq(easeg, cpu_state.eaaddr, save_reg.signif);
     writememw(easeg, cpu_state.eaaddr + 8, save_reg.signExp);
@@ -1337,6 +1340,9 @@ sf_FSTPe_a32(uint32_t fetchdat)
             goto next_ins;
     } else {
         save_reg = FPU_read_regi(0);
+        /* The original 83D87 normalizes pseudo-denormals on FSTP m80. */
+        if (fpu_type == FPU_CX83D87 && !(save_reg.signExp & 0x7fff) && (save_reg.signif >> 63))
+            save_reg.signExp |= 1;
     }
     writememq(easeg, cpu_state.eaaddr, save_reg.signif);
     writememw(easeg, cpu_state.eaaddr + 8, save_reg.signExp);

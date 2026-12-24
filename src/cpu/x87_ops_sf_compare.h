@@ -490,12 +490,15 @@ sf_FTSTP(uint32_t fetchdat)
         /* FTST sets "unordered" whether or not #IA is masked (SDM 1999, FTST),
            unlike FCOM */
         setcc(FPU_SW_C0 | FPU_SW_C2 | FPU_SW_C3);
+        if (fpu_type == FPU_CX387PLUS && is_IA_masked())
+            FPU_pop();
     } else {
         status = i387cw_to_softfloat_status_word(i387_get_control_word());
         rc     = extF80_compare_normal(FPU_read_regi(0), Const_Z, &status);
         setcc(FPU_status_word_flags_fpu_compare(rc)); /* unordered for a NaN, #IA masked or not */
-        FPU_exception(fetchdat, status.softfloat_exceptionFlags, 0);
-        FPU_pop();
+        uint16_t unmasked = FPU_exception(fetchdat, status.softfloat_exceptionFlags, 0);
+        if (!unmasked || fpu_type != FPU_CX387PLUS)
+            FPU_pop();
     }
     CLOCK_CYCLES_FPU((fpu_type >= FPU_487SX) ? (x87_timings.ftst) : (x87_timings.ftst * cpu_multi));
     CONCURRENCY_CYCLES((fpu_type >= FPU_487SX) ? (x87_concurrency.ftst) : (x87_concurrency.ftst * cpu_multi));
