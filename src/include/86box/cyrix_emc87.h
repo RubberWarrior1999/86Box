@@ -21,6 +21,8 @@ enum {
 
 /* MMIO layout from MetaWare High C 1.73 and the Cyrix CHECKS instruction table. */
 enum {
+    EMC87_FCHS   = 0x0380,
+    EMC87_FILD32 = 0x0600,
     EMC87_FLDE   = 0x0650,
     EMC87_FSTPE  = 0x06e0,
     EMC87_FADDD  = 0x0800,
@@ -45,6 +47,7 @@ uint32_t cyrix_emc87_read_single(uint32_t command);
 void cyrix_emc87_write_wide(uint32_t command, uint64_t bits, uint16_t sign_exp);
 int cyrix_emc87_read_wide(uint32_t command, uint64_t *bits, uint16_t *sign_exp);
 void cyrix_emc87_addp1(void);
+void cyrix_emc87_change_sign(void);
 uint16_t cyrix_emc87_status(void);
 extern const device_t cyrix_emc87_device;
 

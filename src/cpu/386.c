@@ -289,10 +289,12 @@ cyrix_emc87_write_single(uint32_t command, uint32_t value)
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
         clear_C1();
-        if (command == EMC87_FLDS) {
-            x87_op = 0x100; /* D9 /0: load-class exception handling. */
+        if (command == EMC87_FLDS || command == EMC87_FILD32) {
+            const int integer = command == EMC87_FILD32;
+            x87_op = integer ? 0x300 : 0x100; /* DB /0 or D9 /0. */
             if (IS_TAG_EMPTY(-1)) {
-                const floatx80 result = f32_to_extF80(value, &status);
+                const floatx80 result = integer ? i32_to_extF80((int32_t) value)
+                                                : f32_to_extF80(value, &status);
                 if (!(FPU_exception(0, status.softfloat_exceptionFlags, 0) & FPU_EX_Invalid)) {
                     FPU_push();
                     FPU_save_regi(result, 0);
@@ -440,6 +442,22 @@ cyrix_emc87_addp1(void)
         }
     }
 
+    x87_op = saved_op;
+}
+
+void
+cyrix_emc87_change_sign(void)
+{
+    const uint16_t saved_op = x87_op;
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        x87_op = 0x1e0; /* D9 E0: FCHS. */
+        if (IS_TAG_EMPTY(0)) {
+            FPU_stack_underflow(0, 0, 0);
+        } else {
+            clear_C1();
+            FPU_save_regi(floatx80_chs(FPU_read_regi(0)), 0);
+        }
+    }
     x87_op = saved_op;
 }
 

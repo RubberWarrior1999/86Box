@@ -69,8 +69,16 @@ cyrix_emc87_readl(uint32_t address, void *priv)
 static void
 cyrix_emc87_writeb(uint32_t address, UNUSED(uint8_t value), UNUSED(void *priv))
 {
-    if (address - EMC87_BASE == EMC87_FADDP1)
-        cyrix_emc87_addp1();
+    switch (address - EMC87_BASE) {
+        case EMC87_FCHS:
+            cyrix_emc87_change_sign();
+            break;
+        case EMC87_FADDP1:
+            cyrix_emc87_addp1();
+            break;
+        default:
+            break;
+    }
 }
 
 static void
@@ -104,12 +112,14 @@ cyrix_emc87_writel(uint32_t address, uint32_t value, void *priv)
         return;
     }
 
-    /* Keep the known single-width encodings from DDJ, High C and CHECKS. */
+    /* High C and FBEMC87 use these dword arithmetic forms with bit 4 clear.
+       Keep accepting the distinct forms from the Cyrix CHECKS table. */
     if (command == 0x0200)
         command = EMC87_FLDS;
-    else if (command == 0)
-        command = EMC87_FADDS;
-    if (command == EMC87_FLDS ||
+    else if (command <= 0x00e0 && (command & 0x1f) == 0 && command != 0x0040)
+        command += EMC87_FADDS;
+
+    if (command == EMC87_FLDS || command == EMC87_FILD32 ||
         (command <= EMC87_FDIVRS && (command & 0x1f) == EMC87_FADDS))
         cyrix_emc87_write_single(command, value);
 }
