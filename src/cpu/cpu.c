@@ -824,12 +824,23 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
 
     bus_speed = cpu_s->rspeed / cpu_s->multi;
 
+    uint32_t max_bus = machine_s->cpu.max_bus;
+
+    /* Experimental Am386DX overclock on the DataExpert 367C probe. */
+    if ((cpu_s->cpu_type == CPU_386DX) && (cpu_s->rspeed == 50000000) &&
+        !strcmp(cpu_family->internal_name, "am386dx")) {
+        if (machine_s->init != machine_at_uni367c_probe_init)
+            return 0;
+
+        max_bus = 50000000;
+    }
+
     /* Minimum bus speed with ~0.84 MHz (for 8086) tolerance. */
     if (machine_s->cpu.min_bus && (bus_speed < (machine_s->cpu.min_bus - 840907)))
         return 0;
 
     /* Maximum bus speed with ~0.84 MHz (for 8086) tolerance. */
-    if (machine_s->cpu.max_bus && (bus_speed > (machine_s->cpu.max_bus + 840907)))
+    if (max_bus && (bus_speed > (max_bus + 840907)))
         return 0;
 
     /* Minimum voltage with 0.1V tolerance. */
