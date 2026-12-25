@@ -704,6 +704,16 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
     uint8_t          i;
     double           multi;
 
+    /* The soldered Am386DX-40 on the M326 can run at 50 MHz with an
+       external clock generator. Keep this OC out of other CPU lists. */
+    const int am386dx = !strcmp(cpu_family->internal_name, "am386dx");
+
+    if ((machine_s->init == machine_at_m326_init) &&
+        (!am386dx || ((cpu_s->rspeed != 40000000) && (cpu_s->rspeed != 50000000))))
+        return 0;
+    if (am386dx && (cpu_s->rspeed == 50000000) && (machine_s->init != machine_at_m326_init))
+        return 0;
+
     /* Native PC-98 choices stay bounded even under full override. */
     const int allow_override = !(machine_s->bus_flags & MACHINE_PC98);
 

@@ -15,6 +15,7 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 #define HAVE_STDARG_H
@@ -498,6 +499,131 @@ machine_at_asus386siq_init(const machine_t *model)
 
     device_add(&sis_85c460_device);
 
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}
+
+/* PC Chips M326 v5.2 */
+/* M326 BIOSes use 8022h/8024h for chipset configuration. Only
+   register readback is modeled here, not cache or DRAM timing. */
+typedef struct m326_chipset_t {
+    uint8_t index;
+    uint8_t regs[256];
+} m326_chipset_t;
+
+static uint8_t
+m326_read(UNUSED(uint16_t port), void *priv)
+{
+    m326_chipset_t *dev = priv;
+
+    return dev->regs[dev->index];
+}
+
+static void
+m326_write(uint16_t port, uint8_t val, void *priv)
+{
+    m326_chipset_t *dev = priv;
+
+    if (port == 0x8022)
+        dev->index = val;
+    else
+        dev->regs[dev->index] = val;
+}
+
+static void *
+m326_chipset_init(UNUSED(const device_t *info))
+{
+    m326_chipset_t *dev = calloc(1, sizeof(*dev));
+
+    io_sethandler(0x8022, 1, NULL, NULL, NULL, m326_write, NULL, NULL, dev);
+    io_sethandler(0x8024, 1, m326_read, NULL, NULL, m326_write, NULL, NULL, dev);
+
+    return dev;
+}
+
+static const device_t m326_chipset_device = {
+    .name          = "PC Chips M326 chipset",
+    .internal_name = "m326_chipset",
+    .init          = m326_chipset_init,
+    .close         = free
+};
+
+static const device_config_t m326_config[] = {
+    // clang-format off
+    {
+        .name           = "bios",
+        .description    = "BIOS Version",
+        .type           = CONFIG_BIOS,
+        .default_string = "m326_ami",
+        .default_int    = 0,
+        .file_filter    = NULL,
+        .spinner        = { 0 },
+        .selection      = { { 0 } },
+        .bios = {
+            {
+                .name          = "AMI 10/01/93",
+                .internal_name = "m326_ami",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .local         = 0,
+                .size          = 65536,
+                .files         = { "roms/machines/m326/3sam005.bin", "" }
+            },
+            {
+                .name          = "Award 4.50",
+                .internal_name = "m326",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .local         = 0,
+                .size          = 65536,
+                .files         = { "roms/machines/m326/m326_v5.2_m601-326.bin", "" }
+            },
+            { .files_no = 0 }
+        }
+    },
+    { .name = "", .description = "", .type = CONFIG_END }
+    // clang-format on
+};
+
+const device_t m326_device = {
+    .name          = "PC Chips M326 v5.2",
+    .internal_name = "m326",
+    .flags         = 0,
+    .local         = 0,
+    .init          = NULL,
+    .close         = NULL,
+    .reset         = NULL,
+    .available     = NULL,
+    .speed_changed = NULL,
+    .force_redraw  = NULL,
+    .config        = m326_config
+};
+
+int
+machine_at_m326_init(const machine_t *model)
+{
+    int         ret = 0;
+    const char *fn;
+
+    if (!device_available(model->device))
+        return ret;
+
+    device_context(model->device);
+    fn  = device_get_bios_file(machine_get_device(machine), device_get_config_bios("bios"), 0);
+    ret = bios_load_linear(fn, 0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add(&m326_chipset_device);
+    /* The default AMI setup counts 256 KiB of relocated UMA even
+       with 16 MiB installed, beyond the 24-bit AT address limit. */
+    mem_remap_top_extended(256);
     device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
 
     if (fdc_current[0] == FDC_INTERNAL)

@@ -778,6 +778,12 @@ extern const device_t  dataexpert386wb_device;
 #endif
 extern int             machine_at_dataexpert386wb_init(const machine_t *);
 
+/* PC Chips M326 */
+#ifdef EMU_DEVICE_H
+extern const device_t  m326_device;
+#endif
+extern int             machine_at_m326_init(const machine_t *);
+
 /* OPTi 495SLC */
 extern int             machine_at_opti495_init(const machine_t *);
 
