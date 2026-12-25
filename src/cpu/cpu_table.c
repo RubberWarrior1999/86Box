@@ -1211,6 +1211,41 @@ const cpu_family_t cpu_families[] = {
                 .cache_write_cycles = 4,
                 .atclk_div          = 3
             },
+            /* Experimental clock options. Keep the existing 25 MHz memory timings. */
+            {
+                .name               = "30 (overclocked)",
+                .cpu_type           = CPU_286,
+                .fpus               = fpus_80286,
+                .rspeed             = 30000000,
+                .multi              = 1,
+                .voltage            = 5000,
+                .edx_reset          = 0,
+                .cpuid_model        = 0,
+                .cyrix_id           = 0,
+                .cpu_flags          = 0,
+                .mem_read_cycles    = 4,
+                .mem_write_cycles   = 4,
+                .cache_read_cycles  = 4,
+                .cache_write_cycles = 4,
+                .atclk_div          = 4
+            },
+            {
+                .name               = "33 (overclocked)",
+                .cpu_type           = CPU_286,
+                .fpus               = fpus_80286,
+                .rspeed             = 33000000,
+                .multi              = 1,
+                .voltage            = 5000,
+                .edx_reset          = 0,
+                .cpuid_model        = 0,
+                .cyrix_id           = 0,
+                .cpu_flags          = 0,
+                .mem_read_cycles    = 4,
+                .mem_write_cycles   = 4,
+                .cache_read_cycles  = 4,
+                .cache_write_cycles = 4,
+                .atclk_div          = 4
+            },
             { .name = "", 0 }
         }
     },

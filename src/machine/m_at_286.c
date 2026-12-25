@@ -980,7 +980,58 @@ machine_at_n8810m30_init(const machine_t *model) /* Onboard SCSI not yet emulate
     return ret;
 }
 
+static int
+machine_at_headland_286_rom_init(const machine_t *model, const char *rom_path,
+                                const device_t *chipset)
+{
+    int ret = bios_load_linear(rom_path, 0x000f0000, 65536, 0);
+
+    if (!bios_only && ret) {
+        machine_at_init(model);
+        device_add(chipset);
+    }
+
+    return ret;
+}
+
+int
+machine_at_pcchipsm216a_init(const machine_t *model)
+{
+    return machine_at_headland_286_rom_init(model, "roms/machines/pcchipsm216a/ami070791.bin",
+                                           &headland_ht21c_d_device);
+}
+
+int
+machine_at_pcchipsm216_init(const machine_t *model)
+{
+    return machine_at_headland_286_rom_init(model, "roms/machines/pcchipsm216/2pcm001.bin",
+                                           &headland_ht21c_d_device);
+}
+
+int
+machine_at_protechpm286ht18_init(const machine_t *model)
+{
+    return machine_at_headland_286_rom_init(model, "roms/machines/protechpm286ht18/ami070791.bin",
+                                           &headland_ht18c_device);
+}
+
 /* SCAMP */
+int
+machine_at_pcchipsm218_init(const machine_t *model)
+{
+    int ret = bios_load_linear("roms/machines/pcchipsm218/2vlm001.bin",
+                               0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add(&vl82c113_device);
+    device_add(&vlsi_scamp_device);
+
+    return ret;
+}
+
 int
 machine_at_pc7286_init(const machine_t *model)
 {

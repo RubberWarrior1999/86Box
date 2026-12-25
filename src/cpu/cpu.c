@@ -781,6 +781,11 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
             return 0;
     }
 
+    /* Experimental 286 clocks require an explicit limit in the machine profile. */
+    if (cpu_s->cpu_type == CPU_286 && cpu_s->rspeed > 25000000 &&
+        (!(machine_s->cpu.package & CPU_PKG_286) || cpu_s->rspeed > machine_s->cpu.max_bus))
+        return 0;
+
     /* Full override. */
     if (allow_override && cpu_override > 1)
         return 1;
