@@ -86,6 +86,19 @@ static const FPU fpus_cx486dlc[] = {
     { .name = "IIT 4C87DLC", .internal_name = "iit4c87dlc", .type = FPU_IIT4C87DLC },
     { .name = NULL,          .internal_name = NULL,         .type = 0             }
 };
+static const FPU fpus_cx486dlc33[] = {
+    { .name = "None",         .internal_name = "none",        .type = FPU_NONE       },
+    { .name = "Intel 387DX",  .internal_name = "387",         .type = FPU_387        },
+    { .name = "IIT 4C87DLC",  .internal_name = "iit4c87dlc",  .type = FPU_IIT4C87DLC },
+    { .name = "IIT XC87DLC",  .internal_name = "iitxc87dlc",  .type = FPU_IITXC87DLC },
+    { .name = NULL,           .internal_name = NULL,          .type = 0              }
+};
+static const FPU fpus_cx486slc33[] = {
+    { .name = "None",        .internal_name = "none",        .type = FPU_NONE       },
+    { .name = "Intel 387SX", .internal_name = "387",         .type = FPU_387        },
+    { .name = "IIT XC87SLC", .internal_name = "iitxc87slc",  .type = FPU_IITXC87SLC },
+    { .name = NULL,          .internal_name = NULL,          .type = 0              }
+};
 FPU fpus_486sx[] = {
     { .name = "None",  .internal_name = "none",  .type = FPU_NONE  },
     { .name = "487SX", .internal_name = "487sx", .type = FPU_487SX },
@@ -1970,7 +1983,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "33",
                 .cpu_type           = CPU_486SLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486slc33,
                 .rspeed             = 33333333,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -2335,7 +2348,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "33",
                 .cpu_type           = CPU_486DLC,
-                .fpus               = fpus_cx486dlc,
+                .fpus               = fpus_cx486dlc33,
                 .rspeed             = 33333333,
                 .multi              = 1,
                 .voltage            = 5000,

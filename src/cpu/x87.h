@@ -17,7 +17,8 @@ extern uint8_t x87_sf_written;
 static inline int
 x87_has_iit_banks(void)
 {
-    return fpu_type == FPU_IIT3C87 || fpu_type == FPU_IIT3C87SX || fpu_type == FPU_IIT4C87DLC;
+    return (fpu_type == FPU_IIT3C87) || (fpu_type == FPU_IIT3C87SX) ||
+           (fpu_type == FPU_IIT4C87DLC) || (fpu_type == FPU_IITXC87DLC) || (fpu_type == FPU_IITXC87SLC);
 }
 
 void x87_iit_select_bank(unsigned bank);
