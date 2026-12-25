@@ -445,7 +445,7 @@ opti495_write(uint16_t addr, uint8_t val, void *priv)
                                  bus_clk = cpu_busspeed / 3.0;
                                  break;
                             case 0x03:
-                                 bus_clk = (cpu_busspeed * 2.0) / 5.0;
+                                 bus_clk = (dev->type == OPTI495XLC ? cpu_busspeed : cpu_busspeed * 2.0) / 5.0;
                                  break;
                         }
                         cpu_set_isa_speed((int) round(bus_clk));
@@ -613,6 +613,20 @@ const device_t opti495sx_device = {
     .internal_name = "opti495sx",
     .flags         = 0,
     .local         = OPTI495SX,
+    .init          = opti495_init,
+    .close         = opti495_close,
+    .reset         = NULL,
+    .available     = NULL,
+    .speed_changed = NULL,
+    .force_redraw  = NULL,
+    .config        = NULL
+};
+
+const device_t opti495xlc_device = {
+    .name          = "OPTi 82C495XLC",
+    .internal_name = "opti495xlc",
+    .flags         = 0,
+    .local         = OPTI495XLC,
     .init          = opti495_init,
     .close         = opti495_close,
     .reset         = NULL,

@@ -275,6 +275,7 @@ enum {
     MACHINE_CHIPSET_OPTI_493,
     MACHINE_CHIPSET_OPTI_495SLC,
     MACHINE_CHIPSET_OPTI_495SX,
+    MACHINE_CHIPSET_OPTI_495XLC,
     MACHINE_CHIPSET_OPTI_496,
     MACHINE_CHIPSET_OPTI_498,
     MACHINE_CHIPSET_OPTI_499,
@@ -793,6 +794,9 @@ extern int             machine_at_asus386siq_init(const machine_t *);
 /* m_at_386dx_486.c */
 /* ALi M1429G */
 extern int             machine_at_exp4349_init(const machine_t *);
+extern int             machine_at_exp3406_init(const machine_t *);
+extern int             machine_at_j402b_init(const machine_t *);
+extern int             machine_at_ecsfx3000_init(const machine_t *);
 
 /* OPTi 495SX */
 extern int             machine_at_c747_init(const machine_t *);

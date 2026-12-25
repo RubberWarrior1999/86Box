@@ -72,6 +72,55 @@ machine_at_exp4349_init(const machine_t *model)
     return ret;
 }
 
+/* OPTi 495XLC */
+static int
+machine_at_opti495xlc_init(const machine_t *model, const char *path)
+{
+    const int ret = bios_load_linear(path, 0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add(&opti495xlc_device);
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}
+
+int
+machine_at_exp3406_init(const machine_t *model)
+{
+    return machine_at_opti495xlc_init(model, "roms/machines/exp3406/mrbios160.bin");
+}
+
+int
+machine_at_j402b_init(const machine_t *model)
+{
+    return machine_at_opti495xlc_init(model, "roms/machines/j402b/ami080893.bin");
+}
+
+int
+machine_at_ecsfx3000_init(const machine_t *model)
+{
+    const int ret = bios_load_linear("roms/machines/ecsfx3000/fx-3000-bios.bin", 0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add(&umc_480_device);
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}
+
 /* OPTi 495SX */
 int
 machine_at_c747_init(const machine_t *model)

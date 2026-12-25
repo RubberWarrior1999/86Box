@@ -114,6 +114,7 @@ add_library(chipset OBJECT
     stpc.c
     via_vt82c49x.c
     via_vt82c505.c
+    umc_480.c
     umc_8886.c
     umc_hb4.c
     umc_8890.c
