@@ -78,6 +78,24 @@ static const device_config_t exp4349_config[] = {
                 .size          = 65536,
                 .files         = { "roms/machines/exp4349/EXP4349.BIN", "" }
             },
+            {
+                .name          = "PhoenixBIOS 4.03 (experimental P24T)",
+                .internal_name = "exp4349_403_p24t",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .local         = 0,
+                .size          = 65536,
+                .files         = { "roms/machines/exp4349/phoenix403-p24t.bin", "" }
+            },
+            {
+                .name          = "PhoenixBIOS 4.04 (experimental P24T)",
+                .internal_name = "exp4349_404_p24t",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .local         = 0,
+                .size          = 65536,
+                .files         = { "roms/machines/exp4349/phoenix404-p24t.bin", "" }
+            },
             { .files_no = 0 }
         }
     },
