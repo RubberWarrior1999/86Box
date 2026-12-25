@@ -225,7 +225,8 @@ fetch_ea_16_long(uint32_t rmdat)
 #include "386_ops.h"
 
 static void
-cyrix_emc87_arithmetic(uint32_t command, uint32_t value, struct softfloat_status_t *status)
+cyrix_emc87_arithmetic(uint32_t command, uint64_t value, int double_precision,
+                      struct softfloat_status_t *status)
 {
     if (IS_TAG_EMPTY(0)) {
         FPU_stack_underflow(0, 0, 0);
@@ -234,8 +235,11 @@ cyrix_emc87_arithmetic(uint32_t command, uint32_t value, struct softfloat_status
 
     const floatx80 a = FPU_read_regi(0);
     floatx80 result;
-    if (!FPU_handle_NaN32(a, value, &result, status)) {
-        const floatx80 b = f32_to_extF80(value, status);
+    const int handled_nan = double_precision ? FPU_handle_NaN64(a, value, &result, status)
+                                            : FPU_handle_NaN32(a, (uint32_t) value, &result, status);
+    if (!handled_nan) {
+        const floatx80 b = double_precision ? f64_to_extF80(value, status)
+                                            : f32_to_extF80((uint32_t) value, status);
         switch (command) {
             case EMC87_FADDS:  result = extF80_add(a, b, status); break;
             case EMC87_FMULS:  result = extF80_mul(a, b, status); break;
@@ -251,7 +255,8 @@ cyrix_emc87_arithmetic(uint32_t command, uint32_t value, struct softfloat_status
 }
 
 static void
-cyrix_emc87_compare(uint32_t command, uint32_t value, struct softfloat_status_t *status)
+cyrix_emc87_compare(uint32_t command, uint64_t value, int double_precision,
+                   struct softfloat_status_t *status)
 {
     int relation = softfloat_relation_unordered;
     uint16_t exceptions;
@@ -260,10 +265,12 @@ cyrix_emc87_compare(uint32_t command, uint32_t value, struct softfloat_status_t 
         exceptions = FPU_EX_Stack_Underflow;
     } else {
         const floatx80 a = FPU_read_regi(0);
-        if (extF80_isNaN(a) || extF80_isUnsupported(a) || f32_isNaN(value))
+        const int operand_is_nan = double_precision ? f64_isNaN(value) : f32_isNaN((uint32_t) value);
+        if (extF80_isNaN(a) || extF80_isUnsupported(a) || operand_is_nan)
             softfloat_raiseFlags(status, softfloat_flag_invalid);
         else
-            relation = extF80_compare_normal(a, f32_to_extF80(value, status), status);
+            relation = extF80_compare_normal(a, double_precision ? f64_to_extF80(value, status)
+                                                               : f32_to_extF80((uint32_t) value, status), status);
         exceptions = status->softfloat_exceptionFlags;
     }
     if (!(exceptions & FPU_EX_Invalid) || is_IA_masked())
@@ -297,9 +304,9 @@ cyrix_emc87_write_single(uint32_t command, uint32_t value)
         } else {
             x87_op = (command - EMC87_FADDS) >> 2; /* Equivalent D8 /n. */
             if (command == EMC87_FCOMS || command == EMC87_FCOMPS)
-                cyrix_emc87_compare(command, value, &status);
+                cyrix_emc87_compare(command, value, 0, &status);
             else
-                cyrix_emc87_arithmetic(command, value, &status);
+                cyrix_emc87_arithmetic(command, value, 0, &status);
         }
     }
 
@@ -342,6 +349,127 @@ cyrix_emc87_read_single(uint32_t command)
         x87_sf_to_legacy();
     x87_op = saved_op;
     return value;
+}
+
+void
+cyrix_emc87_write_wide(uint32_t command, uint64_t bits, uint16_t sign_exp)
+{
+    const uint16_t saved_op = x87_op;
+    if (!fpu_softfloat)
+        x87_legacy_to_sf();
+
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
+        clear_C1();
+
+        if (command == EMC87_FLDD || command == EMC87_FLDE) {
+            x87_op = command == EMC87_FLDD ? 0x500 : 0x328; /* DD /0 or DB /5. */
+            if (!IS_TAG_EMPTY(-1)) {
+                FPU_stack_overflow(0);
+            } else {
+                floatx80 value;
+                if (command == EMC87_FLDD)
+                    value = f64_to_extF80(bits, &status);
+                else {
+                    value.signif = bits;
+                    value.signExp = sign_exp;
+                }
+                if (!(FPU_exception(0, status.softfloat_exceptionFlags, 0) & FPU_EX_Invalid)) {
+                    FPU_push();
+                    FPU_save_regi(value, 0);
+                }
+            }
+        } else {
+            x87_op = 0x400 | ((command - EMC87_FADDD) >> 2); /* DC /n. */
+            const uint32_t operation = EMC87_FADDS + command - EMC87_FADDD;
+            if (command == EMC87_FCOMD || command == EMC87_FCOMPD)
+                cyrix_emc87_compare(operation, bits, 1, &status);
+            else
+                cyrix_emc87_arithmetic(operation, bits, 1, &status);
+        }
+    }
+
+    if (!fpu_softfloat)
+        x87_sf_to_legacy();
+    x87_op = saved_op;
+}
+
+int
+cyrix_emc87_read_wide(uint32_t command, uint64_t *bits, uint16_t *sign_exp)
+{
+    const int extended = command == EMC87_FSTPE;
+    const uint16_t saved_op = x87_op;
+    int transferred = 0;
+
+    if (!fpu_softfloat)
+        x87_legacy_to_sf();
+
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        uint16_t exceptions = 0;
+        x87_op = extended ? 0x338 : (command == EMC87_FSTPD ? 0x518 : 0x510);
+        clear_C1();
+        if (IS_TAG_EMPTY(0)) {
+            *bits = extended ? floatx80_default_nan_fraction : float64_default_nan;
+            *sign_exp = extended ? floatx80_default_nan_exp : 0;
+            exceptions = FPU_EX_Stack_Underflow;
+        } else if (extended) {
+            const floatx80 value = FPU_read_regi(0);
+            *bits = value.signif;
+            *sign_exp = value.signExp;
+        } else {
+            struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
+            *bits = extF80_to_f64(FPU_read_regi(0), &status);
+            *sign_exp = 0;
+            exceptions = status.softfloat_exceptionFlags;
+        }
+        if (!FPU_exception(0, exceptions, !extended)) {
+            x87_ferr_store_done();
+            if (command != EMC87_FSTD)
+                FPU_pop();
+            transferred = 1;
+        }
+    }
+
+    if (!fpu_softfloat)
+        x87_sf_to_legacy();
+    x87_op = saved_op;
+    return transferred;
+}
+
+void
+cyrix_emc87_addp1(void)
+{
+    const uint16_t saved_op = x87_op;
+    if (!fpu_softfloat)
+        x87_legacy_to_sf();
+
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        x87_op = 0x6c1; /* DE C1: FADDP ST(1), ST(0). */
+        clear_C1();
+        if (IS_TAG_EMPTY(0) || IS_TAG_EMPTY(1)) {
+            FPU_stack_underflow(0, 1, 1);
+        } else {
+            struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
+            const floatx80 result = extF80_add(FPU_read_regi(1), FPU_read_regi(0), &status);
+            if (!FPU_exception(0, status.softfloat_exceptionFlags, 0)) {
+                FPU_save_regi(result, 1);
+                FPU_pop();
+            }
+        }
+    }
+
+    if (!fpu_softfloat)
+        x87_sf_to_legacy();
+    x87_op = saved_op;
+}
+
+uint16_t
+cyrix_emc87_status(void)
+{
+    if (fpu_softfloat)
+        return i387_get_status_word();
+
+    return (cpu_state.npxs & ~FPU_SW_Top) | ((cpu_state.TOP << 11) & FPU_SW_Top);
 }
 
 /* What the tables above hold for an opcode the processor does not have, so
