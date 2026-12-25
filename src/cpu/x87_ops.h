@@ -1354,7 +1354,7 @@ static const OpFn OP_TABLE(fpu_8087_df)[256] = {
 #else
 #    define ILLEGAL_a32 FPU_ILLEGAL_a32
 
-/* The 386DX profiles run in the interpreter. The recompiler distinguishes
+/* The 386 profiles run in the interpreter. The recompiler distinguishes
    undefined escapes by handler identity, so leave its table slots alone. */
 #ifdef IS_DYNAREC
 #    define FASMATH_OP(handler, addr) FPU_ILLEGAL_a##addr

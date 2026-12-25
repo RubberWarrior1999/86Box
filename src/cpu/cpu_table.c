@@ -68,9 +68,12 @@ FPU fpus_80386[] = {
     { .name = NULL,   .internal_name = NULL,   .type = 0        }
 };
 static const FPU fpus_80386sx[] = {
-    { .name = "None",         .internal_name = "none", .type = FPU_NONE },
-    { .name = "Intel 387SX",  .internal_name = "387",  .type = FPU_387  },
-    { .name = NULL,           .internal_name = NULL,   .type = 0        }
+    { .name = "None",                                  .internal_name = "none",        .type = FPU_NONE      },
+    { .name = "Intel 387SX",                           .internal_name = "387",         .type = FPU_387       },
+    { .name = "Cyrix FasMath 83S87 (late)",             .internal_name = "cx83s87late",  .type = FPU_CX387PLUS },
+    { .name = "ULSI MathCo US83S87 (timing profile)",   .internal_name = "us83s87",     .type = FPU_US83S87   },
+    { .name = "IIT 3C87SX (timing profile)",            .internal_name = "iit3c87sx",   .type = FPU_IIT3C87SX },
+    { .name = NULL,                                    .internal_name = NULL,          .type = 0             }
 };
 static const FPU fpus_80386dx[] = {
     { .name = "None",                       .internal_name = "none",       .type = FPU_NONE      },
