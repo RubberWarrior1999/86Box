@@ -200,7 +200,8 @@ void codegen_set_rounding_mode(int mode);
 /* The 80187 keeps the reserved bit mask used by later coprocessors. */
 #    define FPU_CW_Reserved_Bits ((fpu_type == FPU_80187) ? 0xe0c0 : 0xe040)
 #else
-#    define FPU_CW_Reserved_Bits (0xe0c0) /* reserved bits */
+/* The EMC87 retains bit 15 of FLDCW, as used by the MetaWare startup probe. */
+#    define FPU_CW_Reserved_Bits ((fpu_type == FPU_CXEMC87) ? 0x60c0 : 0xe0c0)
 #endif
 
 #define FPU_CW_Inf		(0x1000)  /* infinity control, legacy */
