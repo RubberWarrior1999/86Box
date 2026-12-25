@@ -1742,6 +1742,23 @@ const cpu_family_t cpu_families[] = {
                 .cache_write_cycles = 2,
                 .atclk_div          = 5
             },
+            {
+                .name               = "50 (experimental OC)",
+                .cpu_type           = CPU_386DX,
+                .fpus               = fpus_80386,
+                .rspeed             = 50000000,
+                .multi              = 1,
+                .voltage            = 5000,
+                .edx_reset          = 0x0308,
+                .cpuid_model        = 0,
+                .cyrix_id           = 0,
+                .cpu_flags          = 0,
+                .mem_read_cycles    = 7,
+                .mem_write_cycles   = 7,
+                .cache_read_cycles  = 2,
+                .cache_write_cycles = 2,
+                .atclk_div          = 6
+            },
             { .name = "", 0 }
         }
     },

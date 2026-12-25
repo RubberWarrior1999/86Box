@@ -505,3 +505,74 @@ machine_at_asus386siq_init(const machine_t *model)
 
     return ret;
 }
+#define UNI367C_INDEXED_PROBE
+#ifdef UNI367C_INDEXED_PROBE
+#include <stdlib.h>
+
+typedef struct uni367c_probe_t {
+    uint8_t index;
+    uint8_t registers[0x10];
+} uni367c_probe_t;
+
+static uint8_t
+uni367c_probe_read(uint16_t port, void *priv)
+{
+    const uni367c_probe_t *state = priv;
+
+    if (port != 0x23 || state->index < 0x20 || state->index > 0x2f)
+        return 0xff;
+
+    return state->registers[state->index - 0x20];
+}
+
+static void
+uni367c_probe_write(uint16_t port, uint8_t value, void *priv)
+{
+    uni367c_probe_t *state = priv;
+
+    if (port == 0x22)
+        state->index = value;
+    else if (state->index >= 0x20 && state->index <= 0x2f)
+        state->registers[state->index - 0x20] = value;
+}
+
+static void *
+uni367c_probe_open(UNUSED(const device_t *info))
+{
+    uni367c_probe_t *state = calloc(1, sizeof(*state));
+
+    io_sethandler(0x0022, 2, uni367c_probe_read, NULL, NULL,
+                  uni367c_probe_write, NULL, NULL, state);
+
+    return state;
+}
+
+static const device_t uni367c_probe_device = {
+    .name          = "UNIchip U4800-VLX indexed register probe",
+    .internal_name = "uni367cprobe_indexed",
+    .init          = uni367c_probe_open,
+    .close         = free,
+};
+#endif
+
+/* Laboratory board for firmware bring-up with ordinary AT peripherals. */
+int
+machine_at_uni367c_probe_init(const machine_t *model)
+{
+    int ret = bios_load_linear("roms/machines/uni367cprobe/367c.bin", 0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+#ifdef UNI367C_INDEXED_PROBE
+    device_add(&uni367c_probe_device);
+#endif
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}
