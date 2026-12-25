@@ -613,6 +613,9 @@ opFLDe_a32(uint32_t fetchdat)
 static int
 opFSTPe_a16(UNUSED(uint32_t fetchdat))
 {
+    /* The SuperMath FSCALE result can retain a pseudo-denormal encoding. */
+    X87_CHECK_DENORMAL_ENTRY((fpu_type == FPU_CT38700DX) && X87_ST_DENORMAL(0) &&
+                              (cpu_state.MM[cpu_state.TOP & 7].q >> 63), sf_FSTPe_a16);
     FP_ENTER();
     fetch_ea_16(fetchdat);
     SEG_CHECK_WRITE(cpu_state.ea_seg);
@@ -632,6 +635,8 @@ opFSTPe_a16(UNUSED(uint32_t fetchdat))
 static int
 opFSTPe_a32(uint32_t fetchdat)
 {
+    X87_CHECK_DENORMAL_ENTRY((fpu_type == FPU_CT38700DX) && X87_ST_DENORMAL(0) &&
+                              (cpu_state.MM[cpu_state.TOP & 7].q >> 63), sf_FSTPe_a32);
     FP_ENTER();
     fetch_ea_32(fetchdat);
     SEG_CHECK_WRITE(cpu_state.ea_seg);
