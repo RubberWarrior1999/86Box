@@ -377,8 +377,19 @@ sf_FSCALE(uint32_t fetchdat)
         FPU_stack_underflow(fetchdat, 0, 0);
         goto next_ins;
     }
-    status = i387cw_to_softfloat_status_word(i387_get_control_word());
-    result = extF80_scale(FPU_read_regi(0), FPU_read_regi(1), &status);
+    const floatx80 operand = FPU_read_regi(0);
+    const floatx80 scale   = FPU_read_regi(1);
+    status                 = i387cw_to_softfloat_status_word(i387_get_control_word());
+    result                 = extF80_scale(operand, scale, &status);
+
+    /* SMDIAG 1.0's FSCALE vector with two pseudo-denormals retains ST(0)'s
+       encoding on the SuperMath 38700DX. The scale truncates to zero and
+       the usual denormal exception still applies. */
+    if ((fpu_type == FPU_CT38700DX) &&
+        !((operand.signExp | scale.signExp) & 0x7fff) &&
+        ((operand.signif & scale.signif) >> 63))
+        result = operand;
+
     if (!FPU_exception(fetchdat, status.softfloat_exceptionFlags, 0))
         FPU_save_regi(result, 0);
 
