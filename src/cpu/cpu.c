@@ -704,14 +704,20 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
     uint8_t          i;
     double           multi;
 
-    /* The soldered Am386DX-40 on the M326 can run at 50 MHz with an
-       external clock generator. Keep this OC out of other CPU lists. */
-    const int am386dx = !strcmp(cpu_family->internal_name, "am386dx");
+    const int am386dx    = !strcmp(cpu_family->internal_name, "am386dx");
+    const int am386dx_oc = am386dx && (cpu_s->rspeed == 50000000);
 
-    if ((machine_s->init == machine_at_m326_init) &&
-        (!am386dx || ((cpu_s->rspeed != 40000000) && (cpu_s->rspeed != 50000000))))
+    /* Soldered Am386DX-40. The 50 MHz option assumes an external clock. */
+    if (((machine_s->init == machine_at_m326_init) || (machine_s->init == machine_at_386isb_init)) &&
+        (!am386dx || ((cpu_s->rspeed != 40000000) && !am386dx_oc)))
         return 0;
-    if (am386dx && (cpu_s->rspeed == 50000000) && (machine_s->init != machine_at_m326_init))
+
+    /* Experimental 1x50 profile only on boards tested at this clock.
+       Do not raise the bus ceiling for other processors or machines. */
+    if (am386dx_oc && (machine_s->init != machine_at_m326_init) &&
+        (machine_s->init != machine_at_386isb_init) && (machine_s->init != machine_at_asus386_init) &&
+        (machine_s->init != machine_at_ecs386v_init) && (machine_s->init != machine_at_exp4349_init) &&
+        (machine_s->init != machine_at_uni367c_probe_init))
         return 0;
 
     /* Native PC-98 choices stay bounded even under full override. */
@@ -844,7 +850,7 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         return 0;
 
     /* Maximum bus speed with ~0.84 MHz (for 8086) tolerance. */
-    if (machine_s->cpu.max_bus && (bus_speed > (machine_s->cpu.max_bus + 840907)))
+    if (!am386dx_oc && machine_s->cpu.max_bus && (bus_speed > (machine_s->cpu.max_bus + 840907)))
         return 0;
 
     /* Minimum voltage with 0.1V tolerance. */
