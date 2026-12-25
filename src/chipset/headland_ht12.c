@@ -12,6 +12,7 @@
 #include <86box/device.h>
 #include <86box/io.h>
 #include <86box/mem.h>
+#include <86box/port_92.h>
 #include <86box/plat_unused.h>
 #include <86box/chipset.h>
 
@@ -140,6 +141,9 @@ static void *
 ht12_init(UNUSED(const device_t *info))
 {
     ht12_t *dev = calloc(1, sizeof(ht12_t));
+
+    /* AMI INT 15h/AH=87h enables A20 through System Control Port A. */
+    device_add(&port_92_device);
     dev->regs[0x10] = 0x06; /* Two 2 MiB banks in this experimental board profile. */
     dev->regs[0x14] = 0x18;
     dev->regs[0x15] = 0x03;
