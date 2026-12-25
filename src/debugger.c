@@ -650,6 +650,7 @@ debugger_decode_info(debugger_decode_info_t *info)
             break;
         case FPU_287:
         case FPU_287XL:
+        case FPU_IIT2C87:
             info->fpu = DEBUGGER_FPU_287;
             break;
         default:

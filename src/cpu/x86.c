@@ -402,7 +402,8 @@ reset_fpu_hard(void)
         }
     }
 
-    if ((fpu_type == FPU_8087) || (fpu_type == FPU_80187) || (fpu_type == FPU_287) || (fpu_type == FPU_287XL))
+    if ((fpu_type == FPU_8087) || (fpu_type == FPU_80187) || (fpu_type == FPU_287) ||
+        (fpu_type == FPU_287XL) || (fpu_type == FPU_IIT2C87))
         reset_fpu_init();
     else if (fpu_is_387_class(fpu_type))
         reset_387();

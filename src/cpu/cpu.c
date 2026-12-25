@@ -2759,7 +2759,20 @@ cpu_set(void)
             x87_timings = x87_timings_387;
             break;
 
+        case FPU_IIT2C87:
+            /* Table 1 of the IIT 2C87 data sheet gives the common
+               operation timings. Keep the 387-compatible defaults for
+               bus operand and instruction variants it does not list. */
+            x87_timings       = x87_timings_387;
+            x87_timings.fadd  = 17;
+            x87_timings.fmul  = 19;
+            x87_timings.fdiv  = 48;
+            x87_timings.fsqrt = 49;
+            x87_timings.fcom  = 17;
+            break;
+
         case FPU_IIT3C87SX:
+        case FPU_IIT4C87SLC:
         case FPU_IITXC87SLC:
         case FPU_IIT4C87DLC:
         case FPU_IITXC87DLC:
@@ -2771,7 +2784,7 @@ cpu_set(void)
             x87_timings.fsqrt = 59;
             /* Approximate the other IIT models with 3C87 DX register timings.
                The models on a 16-bit bus retain their 387 bus operand timings. */
-            if (fpu_type != FPU_IIT3C87SX && fpu_type != FPU_IITXC87SLC) {
+            if (fpu_type != FPU_IIT3C87SX && fpu_type != FPU_IIT4C87SLC && fpu_type != FPU_IITXC87SLC) {
                 x87_timings.fadd_32 = 23;
                 x87_timings.fadd_64 = 27;
                 x87_timings.fmul_32 = 29;

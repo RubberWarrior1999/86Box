@@ -55,6 +55,13 @@ FPU fpus_80286[] = {
     { .name = "287XL", .internal_name = "287xl", .type = FPU_287XL },
     { .name = NULL,    .internal_name = NULL,    .type = 0         }
 };
+static const FPU fpus_80286_iit[] = {
+    { .name = "None",      .internal_name = "none",    .type = FPU_NONE    },
+    { .name = "287",       .internal_name = "287",     .type = FPU_287     },
+    { .name = "287XL",     .internal_name = "287xl",   .type = FPU_287XL   },
+    { .name = "IIT 2C87",  .internal_name = "iit2c87", .type = FPU_IIT2C87 },
+    { .name = NULL,        .internal_name = NULL,      .type = 0           }
+};
 FPU fpus_80286_80386[] = {
     { .name = "None",  .internal_name = "none",  .type = FPU_NONE  },
     { .name = "287",   .internal_name = "287",   .type = FPU_287   },
@@ -96,6 +103,7 @@ static const FPU fpus_cx486dlc33[] = {
 static const FPU fpus_cx486slc33[] = {
     { .name = "None",        .internal_name = "none",        .type = FPU_NONE       },
     { .name = "Intel 387SX", .internal_name = "387",         .type = FPU_387        },
+    { .name = "IIT 4C87SLC", .internal_name = "iit4c87slc",   .type = FPU_IIT4C87SLC },
     { .name = "IIT XC87SLC", .internal_name = "iitxc87slc",  .type = FPU_IITXC87SLC },
     { .name = NULL,          .internal_name = NULL,          .type = 0              }
 };
@@ -1127,7 +1135,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "6",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 6000000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1144,7 +1152,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "8",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 8000000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1161,7 +1169,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "10",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 10000000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1178,7 +1186,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "12",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 12500000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1195,7 +1203,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "16",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 16000000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1212,7 +1220,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "20",
                 .cpu_type           = CPU_286,
-                .fpus               = fpus_80286,
+                .fpus               = fpus_80286_iit,
                 .rspeed             = 20000000,
                 .multi              = 1,
                 .voltage            = 5000,
