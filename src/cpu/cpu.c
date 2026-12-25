@@ -2759,6 +2759,28 @@ cpu_set(void)
             x87_timings = x87_timings_387;
             break;
 
+        /* The SX versions use the same arithmetic core. Approximate register
+           timings with the DX samples and retain the 387 bus operand timings. */
+        case FPU_US83S87:
+        case FPU_US83C87:
+            x87_timings = x87_timings_387;
+            x87_timings.fadd    = 18;
+            x87_timings.fmul    = 24;
+            x87_timings.fdiv    = 54;
+            x87_timings.fsqrt   = 89;
+            if (fpu_type == FPU_US83C87) {
+                x87_timings.fadd_32 = 23;
+                x87_timings.fadd_64 = 27;
+                x87_timings.fmul_32 = 28;
+                x87_timings.fmul_64 = 32;
+                x87_timings.fdiv_32 = 56;
+                x87_timings.fdiv_64 = 60;
+                x87_timings.fld_z1  = 18;
+                x87_timings.fld     = 14;
+                x87_timings.fcom    = 25;
+            }
+            break;
+
         case FPU_487SX:
         default:
             x87_timings     = x87_timings_486;
