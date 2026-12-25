@@ -389,6 +389,8 @@ extern const device_t umc_hb4_device;
 extern const device_t ut85c50x_device;
 
 /* VIA */
+extern const device_t via_vt82c486_device;
+extern void           via_vt82c486_timings(int manual_waitstates);
 extern const device_t via_vt82c49x_device;
 extern const device_t via_vt82c49x_pci_device;
 extern const device_t via_vt82c49x_pci_ide_device;

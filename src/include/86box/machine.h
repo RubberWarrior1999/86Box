@@ -327,6 +327,7 @@ enum {
     MACHINE_CHIPSET_VLSI_WILDCAT,
     MACHINE_CHIPSET_WD76C10,
     MACHINE_CHIPSET_ZYMOS_POACH,
+    MACHINE_CHIPSET_VIA_VT82C486,
     MACHINE_CHIPSET_MAX
 };
 
@@ -785,6 +786,7 @@ extern int             machine_at_uni367c_probe_init(const machine_t *);
 #ifdef EMU_DEVICE_H
 extern const device_t  m326_device;
 #endif
+extern int             machine_at_fic386gt_init(const machine_t *);
 extern int             machine_at_m326_init(const machine_t *);
 
 /* OPTi 495SLC */

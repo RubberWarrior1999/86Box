@@ -898,3 +898,24 @@ machine_at_uni367c_probe_init(const machine_t *model)
 
     return ret;
 }
+
+/* FIC 386-GT, manual 13040 rev. A1, Award 3.01. Disk controllers
+   are supplied by ISA cards, not by the GMC system controller. */
+int
+machine_at_fic386gt_init(const machine_t *model)
+{
+    int ret = bios_load_linear("roms/machines/fic386gt/fic-386-gt-v3-01.bin",
+                               0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    device_add(&via_vt82c486_device);
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}

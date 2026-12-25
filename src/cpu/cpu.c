@@ -717,7 +717,7 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
     if (am386dx_oc && (machine_s->init != machine_at_m326_init) &&
         (machine_s->init != machine_at_386isb_init) && (machine_s->init != machine_at_asus386_init) &&
         (machine_s->init != machine_at_ecs386v_init) && (machine_s->init != machine_at_exp4349_init) &&
-        (machine_s->init != machine_at_uni367c_probe_init))
+        (machine_s->init != machine_at_uni367c_probe_init) && (machine_s->init != machine_at_fic386gt_init))
         return 0;
 
     /* Native PC-98 choices stay bounded even under full override. */
@@ -5955,6 +5955,9 @@ cpu_update_waitstates(void)
             cpu_cycles_write    = cpu_s->mem_write_cycles;
             cpu_cycles_write_l  = (cpu_16bitbus ? 2 : 1) * cpu_s->mem_write_cycles;
         }
+
+        if (machines[machine].init == machine_at_fic386gt_init && cpu_s->cpu_type == CPU_386DX)
+            via_vt82c486_timings(cpu_waitstates);
 
         if (is486)
             cpu_prefetch_cycles = (cpu_prefetch_cycles * 11) / 16;
