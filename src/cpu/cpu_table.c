@@ -9362,6 +9362,103 @@ const cpu_family_t cpu_families[] = {
             { .name = "", 0 }
         }
     },
+    {
+        .package       = CPU_PKG_SOCKET370,
+        .manufacturer  = "VIA",
+        .name          = "C3 (Ezra-T)",
+        .internal_name = "c3_ezrat",
+        .cpus          = (const CPU[]) {
+            {
+                .name               = "800/133",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 800000000,
+                .multi              = 6.0,
+                .voltage            = 1350,
+                .edx_reset          = 0x689,
+                .cpuid_model        = 0x689,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 72,
+                .mem_write_cycles   = 72,
+                .cache_read_cycles  = 20,
+                .cache_write_cycles = 20,
+                .atclk_div          = 96
+            },
+            {
+                .name               = "866/133",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 866666666,
+                .multi              = 6.5,
+                .voltage            = 1400,
+                .edx_reset          = 0x689,
+                .cpuid_model        = 0x689,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                /* Provisional timings, scaled from the Ezra 800/133 entry. */
+                .mem_read_cycles    = 78,
+                .mem_write_cycles   = 78,
+                .cache_read_cycles  = 22,
+                .cache_write_cycles = 22,
+                .atclk_div          = 104
+            },
+            {
+                .name               = "933/133",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 933333333,
+                .multi              = 7.0,
+                .voltage            = 1350,
+                .edx_reset          = 0x689,
+                .cpuid_model        = 0x689,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 84,
+                .mem_write_cycles   = 84,
+                .cache_read_cycles  = 23,
+                .cache_write_cycles = 23,
+                .atclk_div          = 112
+            },
+            {
+                .name               = "1000/100 (10x)",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 1000000000,
+                .multi              = 10,
+                .voltage            = 1450,
+                .edx_reset          = 0x68a,
+                .cpuid_model        = 0x68a,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                /* Provisional timings, scaled from the Ezra-T 866/133 entry. */
+                .mem_read_cycles    = 120,
+                .mem_write_cycles   = 120,
+                .cache_read_cycles  = 25,
+                .cache_write_cycles = 25,
+                .atclk_div          = 120
+            },
+            {
+                .name               = "1000/133 (7.5x)",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 1000000000,
+                .multi              = 7.5,
+                .voltage            = 1350,
+                .edx_reset          = 0x689,
+                .cpuid_model        = 0x689,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                /* Provisional timings, scaled from the Ezra-T 866/133 entry. */
+                .mem_read_cycles    = 90,
+                .mem_write_cycles   = 90,
+                .cache_read_cycles  = 25,
+                .cache_write_cycles = 25,
+                .atclk_div          = 120
+            },
+            { .name = "", 0 }
+        }
+    },
     { .package = 0, 0 }
   // clang-format on
 };

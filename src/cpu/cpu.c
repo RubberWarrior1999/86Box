@@ -693,9 +693,18 @@ cpu_family_is_c3_model7(const cpu_family_t *family)
     return cpu_family_is_ezra(family) || cpu_family_is_samuel2(family);
 }
 
+static int
+cpu_family_is_ezrat(const cpu_family_t *family)
+{
+    return !strcmp(family->internal_name, "c3_ezrat");
+}
+
 static uint32_t
 cpu_c3_reset_fcr(const cpu_family_t *family)
 {
+    /* The measured Ezra-T profile advertises CMPXCHG8B at startup. */
+    if (cpu_family_is_ezrat(family))
+        return 0x903b9282;
     if (cpu_family_is_c3_model7(family))
         return 0x903b9280; /* Samuel 2 and Ezra datasheets, Appendix A. */
 
@@ -829,7 +838,7 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         return 1;
 
     /* The C3 additions have only been checked on the CUV4X-LS. */
-    if (cpu_family_is_c3_model7(cpu_family) &&
+    if ((cpu_family_is_c3_model7(cpu_family) || cpu_family_is_ezrat(cpu_family)) &&
         (machine_s->init != machine_at_cuv4xls_init))
         return 0;
 
@@ -3626,8 +3635,9 @@ cpu_CPUID(void)
         case CPU_CYRIX3S: {
             const int is_ezra    = cpu_family_is_ezra(cpu_f);
             const int is_samuel2 = cpu_family_is_samuel2(cpu_f);
-            const int has_l2     = is_ezra || is_samuel2;
-            const int has_cx8    = cpu_has_feature(CPU_FEATURE_CX8);
+            const int is_ezrat   = cpu_family_is_ezrat(cpu_f);
+            const int has_l2     = is_ezra || is_samuel2 || is_ezrat;
+            const int has_cx8    = is_ezrat ? !!(msr.fcr & (1 << 1)) : cpu_has_feature(CPU_FEATURE_CX8);
 
             switch (EAX) {
                 case 0:
@@ -3646,7 +3656,7 @@ cpu_CPUID(void)
                     EAX = ((msr.fcr2 & 0x0ff0) ? ((msr.fcr2 & 0x0ff0) | (CPUID & 0xf00f)) : CPUID);
                     EBX = ECX = 0;
                     EDX       = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
-                    if (!is_ezra)
+                    if (!is_ezra && !is_ezrat)
                         EDX |= CPUID_MCE;
                     if (has_cx8)
                         EDX |= CPUID_CMPXCHG8B;
@@ -3661,7 +3671,7 @@ cpu_CPUID(void)
                 case 0x80000001:
                     EAX = CPUID;
                     EDX = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
-                    if (!is_ezra)
+                    if (!is_ezra && !is_ezrat)
                         EDX |= CPUID_MCE;
                     if (has_l2)
                         EBX = ECX = 0;
@@ -3674,8 +3684,13 @@ cpu_CPUID(void)
                     break;
                 case 0x80000002:      /* Processor name string */
                     EAX = 0x20414956; /* VIA */
-                    EBX = is_ezra ? 0x61727a45 : 0x756d6153; /* Ezra / Samuel */
-                    ECX = is_ezra ? 0 : (is_samuel2 ? 0x32206c65 : 0x00006c65);
+                    if (is_ezrat) {
+                        EBX = 0x45203343; /* C3 E */
+                        ECX = 0x0061727a; /* zra */
+                    } else {
+                        EBX = is_ezra ? 0x61727a45 : 0x756d6153; /* Ezra / Samuel */
+                        ECX = is_ezra ? 0 : (is_samuel2 ? 0x32206c65 : 0x00006c65);
+                    }
                     EDX = 0x00000000;
                     break;
                 case 0x80000005:      /* Cache information */
@@ -3925,7 +3940,7 @@ cpu_RDMSR(void)
                 /* EBL_CR_POWERON - Processor Hard Power-On Configuration */
                 case 0x2a:
                     EDX = 0;
-                    if (cpu_family_is_c3_model7(cpu_f)) {
+                    if (cpu_family_is_c3_model7(cpu_f) || cpu_family_is_ezrat(cpu_f)) {
                         /* EBL_CR_POWERON readback encodings, indexed by half steps from 4x. */
                         static const uint8_t bf_codes[] = {
                             0x2, 0x6, 0x0, 0x4, 0xb, 0xf, 0x9, 0xd, 0xa, 0xe, 0x8, 0x7, 0x3
