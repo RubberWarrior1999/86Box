@@ -37,6 +37,7 @@
 #include <86box/pit.h>
 #include <86box/rom.h>
 #include <86box/sio.h>
+#include <86box/serial.h>
 #include <86box/hdc.h>
 #include <86box/port_6x.h>
 #include <86box/port_92.h>
@@ -271,6 +272,31 @@ machine_at_fic4386vcv_init(const machine_t *model)
 
     if (fdc_current[0] == FDC_INTERNAL)
         device_add(&fdc_at_device);
+
+    return ret;
+}
+int
+machine_at_fic4386vio_init(const machine_t *model)
+{
+    int ret;
+
+    ret = bios_load_linear("roms/machines/fic4386vio/4386V.BIN",
+                           0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+
+    device_add(&via_vt82c49x_device);
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    /* Fixed address wiring for the W83757F in AT mode. */
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+    device_add(&ide_isa_device);
+    device_add_inst(&ns16450_device, 1);
+    device_add_inst(&ns16450_device, 2);
 
     return ret;
 }

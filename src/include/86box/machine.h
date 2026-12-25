@@ -796,6 +796,7 @@ extern int             machine_at_pred1plus_init(const machine_t *);
 extern const device_t  fic4386vcv_device;
 #endif
 extern int             machine_at_fic4386vcv_init(const machine_t *);
+extern int             machine_at_fic4386vio_init(const machine_t *);
 
 /* m_at_common.c */
 extern void            machine_at_common_init(const machine_t *);
