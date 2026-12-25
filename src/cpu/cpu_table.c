@@ -88,6 +88,18 @@ static const FPU fpus_deskpro38625[] = {
     { .name = "Cyrix EMC87 (experimental)",          .internal_name = "cxemc87",      .type = FPU_CXEMC87      },
     { .name = NULL,                                  .internal_name = NULL,           .type = 0                },
 };
+static const FPU fpus_cx486dlc[] = {
+    { .name = "None",           .internal_name = "none",     .type = FPU_NONE     },
+    { .name = "Intel 387DX",    .internal_name = "387",      .type = FPU_387      },
+    { .name = "Cyrix Cx487DLC", .internal_name = "cx487dlc", .type = FPU_CX487DLC },
+    { .name = NULL,             .internal_name = NULL,       .type = 0            },
+};
+static const FPU fpus_cx486slc[] = {
+    { .name = "None",          .internal_name = "none",    .type = FPU_NONE    },
+    { .name = "Intel 387SX",   .internal_name = "387",     .type = FPU_387     },
+    { .name = "Cyrix Cx87SLC", .internal_name = "cx87slc", .type = FPU_CX87SLC },
+    { .name = NULL,            .internal_name = NULL,      .type = 0           },
+};
 FPU fpus_486sx[] = {
     { .name = "None",  .internal_name = "none",  .type = FPU_NONE  },
     { .name = "487SX", .internal_name = "487sx", .type = FPU_487SX },
@@ -1955,7 +1967,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "25",
                 .cpu_type           = CPU_486SLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486slc,
                 .rspeed             = 25000000,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -1972,7 +1984,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "33",
                 .cpu_type           = CPU_486SLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486slc,
                 .rspeed             = 33333333,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -2337,7 +2349,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "33",
                 .cpu_type           = CPU_486DLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486dlc,
                 .rspeed             = 33333333,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -2354,7 +2366,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "40",
                 .cpu_type           = CPU_486DLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486dlc,
                 .rspeed             = 40000000,
                 .multi              = 1,
                 .voltage            = 5000,

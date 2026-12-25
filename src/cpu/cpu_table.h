@@ -31,6 +31,8 @@ enum {
     FPU_CX387PLUS,
     FPU_CX83D87,
     FPU_CXEMC87,
+    FPU_CX487DLC,
+    FPU_CX87SLC,
     FPU_487SX,
     FPU_INTERNAL
 };

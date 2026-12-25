@@ -1361,18 +1361,25 @@ static const OpFn OP_TABLE(fpu_8087_df)[256] = {
 #else
 #    define FASMATH_OP(handler, addr) handler##_a##addr
 
-/* The late external FasMath decodes these holes in the ordinary 387
-   tables. Keep the existing undefined ESC behavior for every other FPU. */
-#define FASMATH_ESCAPE(name, handler, addr, emc87)                                      \
+/* The late external FasMath has compare-and-pop and explicit rounding.
+   The EMC87 and Cx487DLC have the documented rounding escapes. */
+static inline int
+x87_fasmath_escape_enabled(int rounding)
+{
+    return (fpu_type == FPU_CX387PLUS) ||
+           (rounding && (fpu_type == FPU_CXEMC87 || fpu_type == FPU_CX487DLC));
+}
+
+#define FASMATH_ESCAPE(name, handler, addr, rounding)                                   \
     static int sf_Fas##name##_a##addr(uint32_t fetchdat)                                 \
     {                                                                                  \
-        if (fpu_type != FPU_CX387PLUS && (!(emc87) || fpu_type != FPU_CXEMC87))           \
+        if (!x87_fasmath_escape_enabled(rounding))                                     \
             return FPU_ILLEGAL_a##addr(fetchdat);                                       \
         return handler(fetchdat);                                                      \
     }                                                                                  \
     static int opFas##name##_a##addr(uint32_t fetchdat)                                   \
     {                                                                                  \
-        if (fpu_type != FPU_CX387PLUS && (!(emc87) || fpu_type != FPU_CXEMC87))           \
+        if (!x87_fasmath_escape_enabled(rounding))                                     \
             return FPU_ILLEGAL_a##addr(fetchdat);                                       \
         return x87_denormal_sf(fetchdat, handler);                                     \
     }

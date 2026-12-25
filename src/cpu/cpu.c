@@ -2757,6 +2757,8 @@ cpu_set(void)
         case FPU_287XL:
         case FPU_387:
         case FPU_CX387PLUS:
+        case FPU_CX487DLC:
+        case FPU_CX87SLC:
             x87_timings = x87_timings_387;
             break;
 
