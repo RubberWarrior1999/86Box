@@ -707,6 +707,13 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
     /* Native PC-98 choices stay bounded even under full override. */
     const int allow_override = !(machine_s->bus_flags & MACHINE_PC98);
 
+    /* The J-402B has a 50 MHz bus setting for the 486. Running an Am386DX
+       at that speed is experimental and applies to this board alone. */
+    if (cpu_s->cpu_type == CPU_386DX && cpu_s->rspeed == 50000000 &&
+        !strcmp(cpu_family->internal_name, "am386dx") &&
+        machine_s->init != machine_at_j402b_init)
+        return 0;
+
     /* The VX has only 8 and 10 MHz clocks. The usual bus tolerance would
        also admit the 9.54 MHz V30. */
     if (machine_s->init == machine_pc9801vx_init && ((cpu_s->rspeed != 8000000 && cpu_s->rspeed != 10000000) || cpu_s->multi != 1.0))
