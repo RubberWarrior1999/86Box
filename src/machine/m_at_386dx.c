@@ -507,18 +507,140 @@ machine_at_asus386siq_init(const machine_t *model)
     return ret;
 }
 
-/* PC Chips M326 v5.2 */
-/* M326 BIOSes use 8022h/8024h for chipset configuration. Only
-   register readback is modeled here, not cache or DRAM timing. */
+/* PC Chips M326 v5.2. Based on the board's AMI and Award firmware.
+   The high ports are independent of the Cyrix CPU's 22h/23h pair. */
 typedef struct m326_chipset_t {
-    uint8_t index;
-    uint8_t regs[256];
+    mem_mapping_t top[6];
+    uint32_t      source[6];
+    uint8_t       index;
+    uint8_t       regs[256];
 } m326_chipset_t;
+
+/* AMI F000:1E73..1EAA counts 384 KiB minus a complete 64 KiB
+   bank for each shadowed segment. Pack only unreserved banks above
+   installed memory, including at 16 MiB on a 32-bit bus. */
+static uint8_t
+m326_top_read(uint32_t addr, void *priv)
+{
+    return mem_read_ram(*(const uint32_t *) priv + (addr & 0xffff), NULL);
+}
+
+static void
+m326_top_write(uint32_t addr, uint8_t val, void *priv)
+{
+    mem_write_ram(*(const uint32_t *) priv + (addr & 0xffff), val, NULL);
+}
+
+static void
+m326_remap(m326_chipset_t *dev)
+{
+    const uint32_t start = mem_size << 10;
+    const uint8_t reserved[] = {
+        0, 0, dev->regs[0xcd], dev->regs[0xce],
+        dev->regs[0xcc] & 0x30, dev->regs[0xcc] & 0xc0
+    };
+    int count = 0;
+
+    for (int i = 0; i < 6; i++) {
+        if (!(dev->regs[0xcb] & 0x80) || reserved[i])
+            continue;
+        dev->source[count] = 0xa0000 + i * 0x10000;
+        mem_mapping_set_exec(&dev->top[count], ram + dev->source[count]);
+        mem_mapping_enable(&dev->top[count]);
+        count++;
+    }
+    for (int i = count; i < 6; i++)
+        mem_mapping_disable(&dev->top[i]);
+    if (count)
+        mem_set_mem_state_both(start, count * 0x10000, MEM_READ_INTERNAL | MEM_WRITE_INTERNAL);
+    if (count < 6)
+        mem_set_mem_state_both(start + count * 0x10000, (6 - count) * 0x10000,
+                               MEM_READ_EXTANY | MEM_WRITE_EXTANY);
+    flushmmucache();
+}
+
+/* The PIT callback receives the PIT's private data. These counters
+   belong to channel 1 and are reset whenever this board is configured.
+   AMI stores the Refresh Divider in CMOS 50h and loads D0h at
+   F000:20A8. Model it at the AT refresh indication, not DRAM decay. */
+static unsigned int m326_refresh_period;
+static unsigned int m326_refresh_ticks;
+
+static void
+m326_refresh(int new_out, int old_out, void *priv)
+{
+    if (new_out && !old_out && (++m326_refresh_ticks >= m326_refresh_period)) {
+        m326_refresh_ticks = 0;
+        pit_refresh_timer_at(new_out, old_out, priv);
+    }
+}
+
+/* AMI 10/01/93 F000:2F19 and 2F80 stage the ROM in conventional
+   memory, select mode 3, copy it back, then select 2. Award selects
+   1 after copying. Treat both final modes as protected shadows. */
+static void
+m326_shadow(uint8_t reg, uint8_t val, uint8_t changed)
+{
+    const uint32_t base = (reg == 0xcc) ? 0xf0000 : (reg == 0xcd) ? 0xc0000 : 0xd0000;
+    const uint32_t size = (reg == 0xcc) ? 0x10000 : 0x4000;
+    const int      count = (reg == 0xcc) ? 2 : 4;
+
+    for (int i = 0; i < count; i++) {
+        const int      shift = 6 - 2 * i;
+        const int      mode  = (val >> shift) & 3;
+        const uint32_t addr  = (reg == 0xcc) ? base - i * size : base + i * size;
+
+        if (!(changed & (3 << shift)))
+            continue;
+        if (addr == 0xf0000) {
+            shadowbios       = !!mode;
+            shadowbios_write = (mode == 3);
+        }
+        if (!mode)
+            mem_set_mem_state_both(addr, size, MEM_READ_EXTANY | MEM_WRITE_EXTANY);
+        else
+            mem_set_mem_state_both(addr, size, MEM_READ_INTERNAL |
+                                   ((mode == 3) ? MEM_WRITE_INTERNAL : MEM_WRITE_DISABLED));
+    }
+    flushmmucache_nopc();
+}
+
+/* AT Clock Select, AMI F000:9100..9160. Setup skips code 5. */
+static void
+m326_at_clock(uint8_t val)
+{
+    const unsigned int code = val & 7;
+
+    if (code <= 4)
+        cpu_set_isa_speed((int) (cpu_busspeed / (6 - code)));
+    else if (code == 6)
+        cpu_set_isa_speed(7159091);
+    else if (code == 7)
+        cpu_set_isa_speed((int) (cpu_busspeed / 8));
+    else
+        cpu_set_isa_speed(0);
+}
+
+/* AMI F000:90AB maps DRAM codes 1, 2 and 3 to 2, 1 and 0 WS.
+   Respect the user's memory timing override. 86Box uses a global
+   cache timing path, without modelling individual SRAM lines. */
+static void
+m326_timing(const m326_chipset_t *dev)
+{
+    const int code  = dev->regs[0xc1] & 3;
+    const int saved = cpu_waitstates;
+
+    cpu_cache_ext_enabled = dev->regs[0xc2] & 1;
+    if (!saved && code)
+        cpu_waitstates = 4 - code;
+    cpu_update_waitstates();
+    cpu_waitstates = saved;
+}
 
 static uint8_t
 m326_read(UNUSED(uint16_t port), void *priv)
 {
-    m326_chipset_t *dev = priv;
+    const m326_chipset_t *dev = priv;
 
     return dev->regs[dev->index];
 }
@@ -528,10 +650,66 @@ m326_write(uint16_t port, uint8_t val, void *priv)
 {
     m326_chipset_t *dev = priv;
 
-    if (port == 0x8022)
+    if (port == 0x8022) {
         dev->index = val;
-    else
-        dev->regs[dev->index] = val;
+        return;
+    }
+
+    const uint8_t reg     = dev->index;
+    const uint8_t changed = dev->regs[reg] ^ val;
+    dev->regs[reg] = val;
+    if (!changed)
+        return;
+
+    switch (reg) {
+        case 0xc1:
+        case 0xc2:
+            if (changed & ((reg == 0xc1) ? 3 : 1))
+                m326_timing(dev);
+            break;
+        case 0xcb:
+            /* F000:2E3D copies CMOS 4B.7. */
+            if (changed & 0x80)
+                m326_remap(dev);
+            break;
+        case 0xcc:
+        case 0xcd:
+        case 0xce:
+            m326_shadow(reg, val, changed);
+            if (dev->regs[0xcb] & 0x80)
+                m326_remap(dev);
+            break;
+        case 0xd0:
+            if (changed & 0x3f) {
+                m326_refresh_period = (val & 0x3f) ? (val & 0x3f) : 64;
+                m326_refresh_ticks  = 0;
+            }
+            break;
+        case 0xd1:
+            if (changed & 7)
+                m326_at_clock(val);
+            break;
+        default:
+            /* Retain unverified fields for firmware readback. */
+            break;
+    }
+}
+
+static void
+m326_reset(void *priv)
+{
+    m326_chipset_t *dev = priv;
+
+    dev->index = 0;
+    memset(dev->regs, 0, sizeof(dev->regs));
+    m326_remap(dev);
+    m326_refresh_period = 1;
+    m326_refresh_ticks  = 0;
+    dev->regs[0xd0]     = 1;
+    for (int reg = 0xcc; reg <= 0xce; reg++)
+        m326_shadow(reg, 0, 0xff);
+    m326_timing(dev);
+    cpu_set_isa_speed(0);
 }
 
 static void *
@@ -539,6 +717,12 @@ m326_chipset_init(UNUSED(const device_t *info))
 {
     m326_chipset_t *dev = calloc(1, sizeof(*dev));
 
+    for (int i = 0; i < 6; i++)
+        mem_mapping_add(&dev->top[i], (mem_size << 10) + i * 0x10000, 0x10000,
+                        m326_top_read, NULL, NULL, m326_top_write, NULL, NULL,
+                        NULL, MEM_MAPPING_INTERNAL, &dev->source[i]);
+    m326_reset(dev);
+    pit_devs[0].set_out_func(pit_devs[0].data, 1, m326_refresh);
     io_sethandler(0x8022, 1, NULL, NULL, NULL, m326_write, NULL, NULL, dev);
     io_sethandler(0x8024, 1, m326_read, NULL, NULL, m326_write, NULL, NULL, dev);
 
@@ -549,6 +733,7 @@ static const device_t m326_chipset_device = {
     .name          = "PC Chips M326 chipset",
     .internal_name = "m326_chipset",
     .init          = m326_chipset_init,
+    .reset         = m326_reset,
     .close         = free
 };
 
@@ -621,9 +806,7 @@ machine_at_m326_init(const machine_t *model)
 
     machine_at_common_init(model);
     device_add(&m326_chipset_device);
-    /* The default AMI setup counts 256 KiB of relocated UMA even
-       with 16 MiB installed, beyond the 24-bit AT address limit. */
-    mem_remap_top_extended(256);
+    device_add(&port_92_device);
     device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
 
     if (fdc_current[0] == FDC_INTERNAL)
