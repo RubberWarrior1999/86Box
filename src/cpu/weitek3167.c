@@ -139,7 +139,8 @@ weitek_cpu_family_ok(const cpu_family_t *family)
 int
 weitek_fitted(void)
 {
-    return weitek_fpu && weitek_cpu_family_ok(cpu_f) && !machine_has_flags(machine, MACHINE_NO_FPU_SOCKET);
+    return weitek_fpu && fpu_type != FPU_CXEMC87 && weitek_cpu_family_ok(cpu_f)
+        && !machine_has_flags(machine, MACHINE_NO_FPU_SOCKET);
 }
 
 int

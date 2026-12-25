@@ -64,6 +64,7 @@
 #include <86box/nvr.h>
 #include <86box/machine.h>
 #include <86box/weitek.h>
+#include <86box/cyrix_emc87.h>
 #include <86box/bugger.h>
 #include <86box/postcard.h>
 #include <86box/unittester.h>
@@ -2126,7 +2127,9 @@ pc_reset_hard_init(void)
     /* Reset any ISA RTC cards. */
     isartc_reset();
 
-    if (weitek_fitted())
+    if (fpu_type == FPU_CXEMC87)
+        device_add(&cyrix_emc87_device);
+    else if (weitek_fitted())
         device_add(&weitek_3167_device);
     else if (weitek_4167_fitted())
         device_add(&weitek_4167_device);

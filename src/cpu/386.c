@@ -31,6 +31,7 @@
 #include <86box/gdbstub.h>
 #include <86box/debugger.h>
 #include <86box/automation.h>
+#include <86box/cyrix_emc87.h>
 #ifndef OPS_286_386
 #    define OPS_286_386
 #endif
@@ -222,6 +223,35 @@ fetch_ea_16_long(uint32_t rmdat)
         x86gpf("Limit check (READ CS)", 0);
 
 #include "386_ops.h"
+
+/* The EMC87's mapped single-precision load shares the x87 data stack.
+   There is no guest ESC instruction or x87 operand pointer to record. */
+void
+cyrix_emc87_load_single(uint32_t value)
+{
+    const uint16_t saved_op = x87_op;
+    if (!fpu_softfloat)
+        x87_legacy_to_sf();
+
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        x87_op = 0x100; /* D9 /0: load-class exception handling. */
+        clear_C1();
+        if (IS_TAG_EMPTY(-1)) {
+            struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
+            const floatx80 result = f32_to_extF80(value, &status);
+
+            if (!(FPU_exception(0, status.softfloat_exceptionFlags, 0) & FPU_EX_Invalid)) {
+                FPU_push();
+                FPU_save_regi(result, 0);
+            }
+        } else
+            FPU_stack_overflow(0);
+    }
+
+    if (!fpu_softfloat)
+        x87_sf_to_legacy();
+    x87_op = saved_op;
+}
 
 /* What the tables above hold for an opcode the processor does not have, so
    that a debugger can tell. */

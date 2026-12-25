@@ -613,6 +613,10 @@ opFLDe_a32(uint32_t fetchdat)
 static int
 opFSTPe_a16(UNUSED(uint32_t fetchdat))
 {
+#ifndef FPU_8087
+    if (fpu_type == FPU_CX83D87 && X87_ST_DENORMAL(0) && (cpu_state.MM[cpu_state.TOP & 7].q >> 63))
+        return x87_denormal_sf(fetchdat, sf_FSTPe_a16);
+#endif
     FP_ENTER();
     fetch_ea_16(fetchdat);
     SEG_CHECK_WRITE(cpu_state.ea_seg);
@@ -632,6 +636,8 @@ opFSTPe_a16(UNUSED(uint32_t fetchdat))
 static int
 opFSTPe_a32(uint32_t fetchdat)
 {
+    if (fpu_type == FPU_CX83D87 && X87_ST_DENORMAL(0) && (cpu_state.MM[cpu_state.TOP & 7].q >> 63))
+        return x87_denormal_sf(fetchdat, sf_FSTPe_a32);
     FP_ENTER();
     fetch_ea_32(fetchdat);
     SEG_CHECK_WRITE(cpu_state.ea_seg);
