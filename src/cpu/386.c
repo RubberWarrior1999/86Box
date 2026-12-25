@@ -224,33 +224,124 @@ fetch_ea_16_long(uint32_t rmdat)
 
 #include "386_ops.h"
 
-/* The EMC87's mapped single-precision load shares the x87 data stack.
-   There is no guest ESC instruction or x87 operand pointer to record. */
+static void
+cyrix_emc87_arithmetic(uint32_t command, uint32_t value, struct softfloat_status_t *status)
+{
+    if (IS_TAG_EMPTY(0)) {
+        FPU_stack_underflow(0, 0, 0);
+        return;
+    }
+
+    const floatx80 a = FPU_read_regi(0);
+    floatx80 result;
+    if (!FPU_handle_NaN32(a, value, &result, status)) {
+        const floatx80 b = f32_to_extF80(value, status);
+        switch (command) {
+            case EMC87_FADDS:  result = extF80_add(a, b, status); break;
+            case EMC87_FMULS:  result = extF80_mul(a, b, status); break;
+            case EMC87_FSUBS:  result = extF80_sub(a, b, status); break;
+            case EMC87_FSUBRS: result = extF80_sub(b, a, status); break;
+            case EMC87_FDIVS:  result = extF80_div(a, b, status); break;
+            case EMC87_FDIVRS: result = extF80_div(b, a, status); break;
+            default:           return;
+        }
+    }
+    if (!FPU_exception(0, status->softfloat_exceptionFlags, 0))
+        FPU_save_regi(result, 0);
+}
+
+static void
+cyrix_emc87_compare(uint32_t command, uint32_t value, struct softfloat_status_t *status)
+{
+    int relation = softfloat_relation_unordered;
+    uint16_t exceptions;
+
+    if (IS_TAG_EMPTY(0)) {
+        exceptions = FPU_EX_Stack_Underflow;
+    } else {
+        const floatx80 a = FPU_read_regi(0);
+        if (extF80_isNaN(a) || extF80_isUnsupported(a) || f32_isNaN(value))
+            softfloat_raiseFlags(status, softfloat_flag_invalid);
+        else
+            relation = extF80_compare_normal(a, f32_to_extF80(value, status), status);
+        exceptions = status->softfloat_exceptionFlags;
+    }
+    if (!(exceptions & FPU_EX_Invalid) || is_IA_masked())
+        setcc(FPU_status_word_flags_fpu_compare(relation));
+    if (!FPU_exception(0, exceptions, 0) && command == EMC87_FCOMPS)
+        FPU_pop();
+}
+
+/* These mapped commands share the x87 stack. A guest MOV does not pass
+   through the ESC decoder or replace the saved x87 operand pointer. */
 void
-cyrix_emc87_load_single(uint32_t value)
+cyrix_emc87_write_single(uint32_t command, uint32_t value)
 {
     const uint16_t saved_op = x87_op;
     if (!fpu_softfloat)
         x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
-        x87_op = 0x100; /* D9 /0: load-class exception handling. */
+        struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
         clear_C1();
-        if (IS_TAG_EMPTY(-1)) {
-            struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
-            const floatx80 result = f32_to_extF80(value, &status);
-
-            if (!(FPU_exception(0, status.softfloat_exceptionFlags, 0) & FPU_EX_Invalid)) {
-                FPU_push();
-                FPU_save_regi(result, 0);
-            }
-        } else
-            FPU_stack_overflow(0);
+        if (command == EMC87_FLDS) {
+            x87_op = 0x100; /* D9 /0: load-class exception handling. */
+            if (IS_TAG_EMPTY(-1)) {
+                const floatx80 result = f32_to_extF80(value, &status);
+                if (!(FPU_exception(0, status.softfloat_exceptionFlags, 0) & FPU_EX_Invalid)) {
+                    FPU_push();
+                    FPU_save_regi(result, 0);
+                }
+            } else
+                FPU_stack_overflow(0);
+        } else {
+            x87_op = (command - EMC87_FADDS) >> 2; /* Equivalent D8 /n. */
+            if (command == EMC87_FCOMS || command == EMC87_FCOMPS)
+                cyrix_emc87_compare(command, value, &status);
+            else
+                cyrix_emc87_arithmetic(command, value, &status);
+        }
     }
 
     if (!fpu_softfloat)
         x87_sf_to_legacy();
     x87_op = saved_op;
+}
+
+uint32_t
+cyrix_emc87_read_single(uint32_t command)
+{
+    const uint16_t saved_op = x87_op;
+    uint32_t value = UINT32_MAX;
+
+    if (!fpu_softfloat)
+        x87_legacy_to_sf();
+
+    if (!(fpu_state.swd & FPU_SW_Summary)) {
+        uint16_t exceptions;
+        x87_op = command == EMC87_FSTPS ? 0x118 : 0x110; /* D9 /3 or D9 /2. */
+        clear_C1();
+        if (IS_TAG_EMPTY(0)) {
+            value      = float32_default_nan;
+            exceptions = FPU_EX_Stack_Underflow;
+        } else {
+            struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
+            value      = extF80_to_f32(FPU_read_regi(0), &status);
+            exceptions = status.softfloat_exceptionFlags;
+        }
+        if (FPU_exception(0, exceptions, 1)) {
+            value = UINT32_MAX;
+        } else {
+            x87_ferr_store_done();
+            if (command == EMC87_FSTPS)
+                FPU_pop();
+        }
+    }
+
+    if (!fpu_softfloat)
+        x87_sf_to_legacy();
+    x87_op = saved_op;
+    return value;
 }
 
 /* What the tables above hold for an opcode the processor does not have, so
