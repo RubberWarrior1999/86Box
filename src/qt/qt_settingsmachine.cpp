@@ -610,12 +610,15 @@ SettingsMachine::on_comboBoxFPU_currentIndexChanged(int index)
 
         /* The FPU list can be filtered (a board without an FPU socket), so the
            type comes from the item data rather than from the raw CPU index. */
-        if (ui->comboBoxFPU->currentData().toInt() == FPU_NONE) {
+        const int selectedFpu = ui->comboBoxFPU->currentData().toInt();
+        if (selectedFpu == FPU_NONE) {
             ui->checkBoxFPUSoftfloat->setChecked(false);
             ui->checkBoxFPUSoftfloat->setEnabled(false);
         } else {
-            ui->checkBoxFPUSoftfloat->setChecked(machine_has_flags(machineId, MACHINE_SOFTFLOAT_ONLY) || preferSoftFloat);
-            ui->checkBoxFPUSoftfloat->setEnabled(machine_has_flags(machineId, MACHINE_SOFTFLOAT_ONLY) ? false : true);
+            const bool requiresSoftFloat = selectedFpu == FPU_CXEMC87 ||
+                                           machine_has_flags(machineId, MACHINE_SOFTFLOAT_ONLY);
+            ui->checkBoxFPUSoftfloat->setChecked(requiresSoftFloat || preferSoftFloat);
+            ui->checkBoxFPUSoftfloat->setEnabled(!requiresSoftFloat);
         }
     }
 }

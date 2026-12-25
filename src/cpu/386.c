@@ -285,8 +285,6 @@ void
 cyrix_emc87_write_single(uint32_t command, uint32_t value)
 {
     const uint16_t saved_op = x87_op;
-    if (!fpu_softfloat)
-        x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
@@ -310,8 +308,6 @@ cyrix_emc87_write_single(uint32_t command, uint32_t value)
         }
     }
 
-    if (!fpu_softfloat)
-        x87_sf_to_legacy();
     x87_op = saved_op;
 }
 
@@ -321,8 +317,6 @@ cyrix_emc87_read_single(uint32_t command)
     const uint16_t saved_op = x87_op;
     uint32_t value = UINT32_MAX;
 
-    if (!fpu_softfloat)
-        x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         uint16_t exceptions;
@@ -345,8 +339,6 @@ cyrix_emc87_read_single(uint32_t command)
         }
     }
 
-    if (!fpu_softfloat)
-        x87_sf_to_legacy();
     x87_op = saved_op;
     return value;
 }
@@ -355,8 +347,6 @@ void
 cyrix_emc87_write_wide(uint32_t command, uint64_t bits, uint16_t sign_exp)
 {
     const uint16_t saved_op = x87_op;
-    if (!fpu_softfloat)
-        x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word());
@@ -389,8 +379,6 @@ cyrix_emc87_write_wide(uint32_t command, uint64_t bits, uint16_t sign_exp)
         }
     }
 
-    if (!fpu_softfloat)
-        x87_sf_to_legacy();
     x87_op = saved_op;
 }
 
@@ -401,8 +389,6 @@ cyrix_emc87_read_wide(uint32_t command, uint64_t *bits, uint16_t *sign_exp)
     const uint16_t saved_op = x87_op;
     int transferred = 0;
 
-    if (!fpu_softfloat)
-        x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         uint16_t exceptions = 0;
@@ -430,8 +416,6 @@ cyrix_emc87_read_wide(uint32_t command, uint64_t *bits, uint16_t *sign_exp)
         }
     }
 
-    if (!fpu_softfloat)
-        x87_sf_to_legacy();
     x87_op = saved_op;
     return transferred;
 }
@@ -440,8 +424,6 @@ void
 cyrix_emc87_addp1(void)
 {
     const uint16_t saved_op = x87_op;
-    if (!fpu_softfloat)
-        x87_legacy_to_sf();
 
     if (!(fpu_state.swd & FPU_SW_Summary)) {
         x87_op = 0x6c1; /* DE C1: FADDP ST(1), ST(0). */
@@ -458,18 +440,13 @@ cyrix_emc87_addp1(void)
         }
     }
 
-    if (!fpu_softfloat)
-        x87_sf_to_legacy();
     x87_op = saved_op;
 }
 
 uint16_t
 cyrix_emc87_status(void)
 {
-    if (fpu_softfloat)
-        return i387_get_status_word();
-
-    return (cpu_state.npxs & ~FPU_SW_Top) | ((cpu_state.TOP << 11) & FPU_SW_Top);
+    return i387_get_status_word();
 }
 
 /* What the tables above hold for an opcode the processor does not have, so
