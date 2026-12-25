@@ -45,6 +45,7 @@ extern uint8_t lm75_read(lm75_t *dev, uint8_t reg);
 extern uint8_t lm75_write(lm75_t *dev, uint8_t reg, uint8_t val);
 
 /* hwm_lm78.c */
+extern void    lm78_set_vid(void *priv, uint8_t vid);
 extern uint8_t lm78_as99127f_read(void *priv, uint8_t reg);
 extern uint8_t lm78_as99127f_write(void *priv, uint8_t reg, uint8_t val);
 

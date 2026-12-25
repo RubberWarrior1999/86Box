@@ -458,7 +458,12 @@ machine_at_cuv4xls_init(const machine_t *model)
     device_add(ics9xxx_get(ICS9250_18));
     device_add(&sst_flash_39sf020_device);
     spd_register(SPD_TYPE_SDRAM, 0xF, 1024);
-    device_add(&as99127f_device); /* fans: Chassis, CPU, Power; temperatures: MB, JTPWR, CPU */
+    void *hwm = device_add(&as99127f_device);
+    const uint16_t vcore = hwm_get_vcore();
+
+    /* Socket 370 VRM 8.4: VID3:0 encode 2.05 V through 1.30 V in 50 mV steps. */
+    if (vcore >= 1300 && vcore <= 2050 && (vcore % 50) == 0)
+        lm78_set_vid(hwm, (2050 - vcore) / 50);
 
     if (sound_card_current[0] == SOUND_INTERNAL)
         device_add(machine_get_snd_device(machine));
