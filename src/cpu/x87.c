@@ -230,10 +230,10 @@ struct softfloat_status_t
 i387cw_to_softfloat_status_word(uint16_t control_word)
 {
     struct softfloat_status_t status;
-    /* The US83C87 tested by Norbert Juffa retained extended precision
-       for arithmetic in all three PC modes. The control word still
-       exposes the programmed bits and RC still selects rounding. */
-    const int precision = (fpu_type == FPU_US83C87) ? FPU_PR_80_BITS : (control_word & FPU_CW_PC);
+    /* MathCo retains extended precision for arithmetic in all PC modes.
+       The programmed PC bits remain visible and RC still selects rounding. */
+    const int mathco    = (fpu_type == FPU_US83C87) || (fpu_type == FPU_US83S87);
+    const int precision = mathco ? FPU_PR_80_BITS : (control_word & FPU_CW_PC);
 
     switch (precision) {
         case FPU_PR_32_BITS:

@@ -70,7 +70,7 @@ FPU fpus_80386[] = {
 static const FPU fpus_80386sx[] = {
     { .name = "None",                                .internal_name = "none",         .type = FPU_NONE         },
     { .name = "Intel 387SX",                         .internal_name = "387",          .type = FPU_387          },
-    { .name = "ULSI MathCo US83S87 (timing profile)", .internal_name = "us83s87",      .type = FPU_US83S87      },
+    { .name = "ULSI MathCo US83S87",                  .internal_name = "us83s87",      .type = FPU_US83S87      },
     { .name = NULL,                                  .internal_name = NULL,           .type = 0                },
 };
 static const FPU fpus_80386dx[] = {
