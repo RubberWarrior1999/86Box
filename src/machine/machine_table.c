@@ -9665,7 +9665,7 @@ const machine_t machines[] = {
         .flags     = MACHINE_IDE | MACHINE_SUPER_IO_GAME,
         .ram       = {
             .min  = 1024,
-            .max  = 32768, /* 386: 32 MiB. 486: 128 MiB. */
+            .max  = 131072, /* 386: 32 MiB. 486: 128 MiB. */
             .step = 1024
         },
         .nvrmask                  = 127,
