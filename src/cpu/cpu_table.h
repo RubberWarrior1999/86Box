@@ -30,6 +30,7 @@ enum {
     FPU_387,
     FPU_IIT3C87,
     FPU_IIT3C87SX,
+    FPU_IIT4C87DLC,
     FPU_487SX,
     FPU_INTERNAL
 };

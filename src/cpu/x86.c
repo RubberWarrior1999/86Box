@@ -281,7 +281,7 @@ reset_387(void)
     const uint16_t cw = 0x037e;
     const uint16_t sw = 0x8081;
 
-    if (x87_is_iit_3c87())
+    if (x87_has_iit_banks())
         x87_iit_select_bank(0);
 
     if (fpu_softfloat) {

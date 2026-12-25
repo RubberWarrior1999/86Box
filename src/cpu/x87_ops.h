@@ -1398,7 +1398,7 @@ op_iit_f4x4(uint32_t fetchdat)
 #define IIT_ESCAPE(handler, addr)                                              \
     static int handler##_a##addr(uint32_t fetchdat)                            \
     {                                                                         \
-        if (!x87_is_iit_3c87())                                                \
+        if (!x87_has_iit_banks())                                              \
             return FPU_ILLEGAL_a##addr(fetchdat);                              \
         return handler(fetchdat);                                             \
     }

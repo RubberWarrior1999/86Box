@@ -74,10 +74,17 @@ static const FPU fpus_80386sx[] = {
     { .name = NULL,          .internal_name = NULL,        .type = 0             }
 };
 static const FPU fpus_80386dx[] = {
-    { .name = "None",        .internal_name = "none",    .type = FPU_NONE    },
-    { .name = "Intel 387DX", .internal_name = "387",     .type = FPU_387     },
-    { .name = "IIT 3C87",    .internal_name = "iit3c87", .type = FPU_IIT3C87 },
-    { .name = NULL,          .internal_name = NULL,      .type = 0           }
+    { .name = "None",        .internal_name = "none",       .type = FPU_NONE      },
+    { .name = "Intel 387DX", .internal_name = "387",        .type = FPU_387       },
+    { .name = "IIT 3C87",    .internal_name = "iit3c87",    .type = FPU_IIT3C87   },
+    { .name = "IIT 4C87DLC", .internal_name = "iit4c87dlc", .type = FPU_IIT4C87DLC },
+    { .name = NULL,          .internal_name = NULL,         .type = 0             }
+};
+static const FPU fpus_cx486dlc[] = {
+    { .name = "None",        .internal_name = "none",       .type = FPU_NONE      },
+    { .name = "Intel 387DX", .internal_name = "387",        .type = FPU_387       },
+    { .name = "IIT 4C87DLC", .internal_name = "iit4c87dlc", .type = FPU_IIT4C87DLC },
+    { .name = NULL,          .internal_name = NULL,         .type = 0             }
 };
 FPU fpus_486sx[] = {
     { .name = "None",  .internal_name = "none",  .type = FPU_NONE  },
@@ -2328,7 +2335,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "33",
                 .cpu_type           = CPU_486DLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486dlc,
                 .rspeed             = 33333333,
                 .multi              = 1,
                 .voltage            = 5000,
@@ -2345,7 +2352,7 @@ const cpu_family_t cpu_families[] = {
             {
                 .name               = "40",
                 .cpu_type           = CPU_486DLC,
-                .fpus               = fpus_80386,
+                .fpus               = fpus_cx486dlc,
                 .rspeed             = 40000000,
                 .multi              = 1,
                 .voltage            = 5000,
