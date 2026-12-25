@@ -505,55 +505,236 @@ machine_at_asus386siq_init(const machine_t *model)
 
     return ret;
 }
-#define UNI367C_INDEXED_PROBE
-#ifdef UNI367C_INDEXED_PROBE
+/* UNIchip U4800-VLX, partial model based on the 367C AMI firmware.
+   Index numbers below are chipset registers, not port numbers. */
 #include <stdlib.h>
 
-typedef struct uni367c_probe_t {
+typedef struct u4800_t {
+    mem_mapping_t alias[4];
     uint8_t index;
-    uint8_t registers[0x10];
-} uni367c_probe_t;
+    uint8_t regs[16];
+} u4800_t;
+
+/* AMI 2.0A F000:266C..2853 copies C000..EFFF one 16 KiB page at a
+   time. Each pair selects disabled, shadow, copy, or shadow + WP. */
+static void
+u4800_window(uint8_t reg, uint8_t value, uint8_t changed)
+{
+    static const uint32_t access[4] = {
+        MEM_READ_EXTANY   | MEM_WRITE_EXTANY,
+        MEM_READ_INTERNAL | MEM_WRITE_INTERNAL,
+        MEM_READ_EXTANY   | MEM_WRITE_INTERNAL,
+        MEM_READ_INTERNAL | MEM_WRITE_DISABLED
+    };
+    uint32_t base = 0xc0000 + ((reg - 0x22) << 16);
+
+    for (int i = 0; i < 4; i++) {
+        if (changed & (3 << (i * 2)))
+            mem_set_mem_state_both(base + i * 0x4000, 0x4000, access[(value >> (i * 2)) & 3]);
+    }
+    flushmmucache_nopc();
+}
+
+/* F000:263F copies 64 KiB with bit 0 set, then clears it. */
+static void
+u4800_bios(uint8_t value)
+{
+    shadowbios_write = value & 1;
+    shadowbios       = !shadowbios_write;
+    if (shadowbios_write)
+        mem_set_mem_state_both(0xf0000, 0x10000, MEM_READ_EXTANY | MEM_WRITE_INTERNAL);
+    else
+        mem_set_mem_state_both(0xf0000, 0x10000, MEM_READ_INTERNAL | MEM_WRITE_DISABLED);
+    flushmmucache_nopc();
+}
 
 static uint8_t
-uni367c_probe_read(uint16_t port, void *priv)
+u4800_read(uint16_t port, void *priv)
 {
-    const uni367c_probe_t *state = priv;
+    const u4800_t *dev = priv;
 
-    if (port != 0x23 || state->index < 0x20 || state->index > 0x2f)
+    if (port != 0x23 || dev->index < 0x20 || dev->index > 0x2f)
         return 0xff;
 
-    return state->registers[state->index - 0x20];
+    return dev->regs[dev->index - 0x20];
+}
+
+/* The photographed board has four 32K x 8 data SRAMs. With a larger
+   cache selected the missing address lines cause index aliases. This
+   experimental approximation covers the conventional-memory aperture
+   during sizing, not cache tags, eviction or cycle-level behaviour. */
+static uint8_t
+u4800_alias_read(uint32_t addr, void *priv)
+{
+    return mem_read_ram(addr & 0x1ffff, priv);
+}
+
+static uint16_t
+u4800_alias_readw(uint32_t addr, void *priv)
+{
+    return mem_read_ramw(addr & 0x1ffff, priv);
+}
+
+static uint32_t
+u4800_alias_readl(uint32_t addr, void *priv)
+{
+    return mem_read_raml(addr & 0x1ffff, priv);
 }
 
 static void
-uni367c_probe_write(uint16_t port, uint8_t value, void *priv)
+u4800_alias_write(uint32_t addr, uint8_t val, void *priv)
 {
-    uni367c_probe_t *state = priv;
+    mem_write_ram(addr & 0x1ffff, val, priv);
+}
 
-    if (port == 0x22)
-        state->index = value;
-    else if (state->index >= 0x20 && state->index <= 0x2f)
-        state->registers[state->index - 0x20] = value;
+static void
+u4800_alias_writew(uint32_t addr, uint16_t val, void *priv)
+{
+    mem_write_ramw(addr & 0x1ffff, val, priv);
+}
+
+static void
+u4800_alias_writel(uint32_t addr, uint32_t val, void *priv)
+{
+    mem_write_raml(addr & 0x1ffff, val, priv);
+}
+
+static void
+u4800_cache(u4800_t *dev, uint8_t value)
+{
+    const unsigned int size = (value >> 1) & 7;
+    const int oversized = (value & 0x80) && size >= 3 && size <= 5;
+
+    for (int i = 0; i < 4; i++) {
+        if (oversized)
+            mem_mapping_enable(&dev->alias[i]);
+        else
+            mem_mapping_disable(&dev->alias[i]);
+    }
+    flushmmucache();
+}
+
+/* AMI 2.0A F000:2B9A, BIOS 1.0 table at 3A43h. The 386 uses
+   CLK2 (twice the CPU clock). Only the Setup-selectable codes. */
+static void
+u4800_at_clock(uint8_t value)
+{
+    switch (value & 7) {
+        case 1:
+        case 2:
+        case 3:
+            cpu_set_isa_speed((int) (cpu_busspeed / (2 + (value & 7))));
+            break;
+        case 6:
+            cpu_set_isa_speed(7159091);
+            break;
+        default:
+            break;
+    }
+}
+
+static void
+u4800_waitstates(const u4800_t *dev)
+{
+    /* The UI uses 0 for Auto, n+1 for n wait states. A user override
+       takes priority. Never persist a chipset register in the config. */
+    const int saved = cpu_waitstates;
+
+    if (!saved)
+        cpu_waitstates = 1 + (dev->regs[6] >> 6);
+    cpu_update_waitstates();
+    cpu_waitstates = saved;
+}
+
+static void
+u4800_write(uint16_t port, uint8_t value, void *priv)
+{
+    u4800_t *dev = priv;
+
+    if (port == 0x22) {
+        dev->index = value;
+        return;
+    }
+    if (dev->index < 0x20 || dev->index > 0x2f)
+        return;
+
+    const uint8_t reg     = dev->index;
+    const uint8_t changed = dev->regs[reg - 0x20] ^ value;
+    dev->regs[reg - 0x20] = value;
+    if (!changed)
+        return;
+
+    switch (reg) {
+        case 0x21:
+            /* External cache enable, AMI F000:8D01 and F000:8D45. */
+            if (changed & 0x8e)
+                u4800_cache(dev, value);
+            if (changed & 0x80) {
+                cpu_cache_ext_enabled = !!(value & 0x80);
+                u4800_waitstates(dev);
+            }
+            break;
+        case 0x22:
+        case 0x23:
+        case 0x24:
+            u4800_window(reg, value, changed);
+            break;
+        case 0x25:
+            if (changed & 1)
+                u4800_bios(value);
+            break;
+        case 0x26:
+            if (changed & 0xc0)
+                u4800_waitstates(dev);
+            break;
+        case 0x27:
+            if (changed & 7)
+                u4800_at_clock(value);
+            break;
+        default:
+            /* Unconfirmed fields retain readback only. */
+            break;
+    }
+}
+
+static void
+u4800_reset(void *priv)
+{
+    u4800_t *dev = priv;
+
+    dev->index = 0;
+    memset(dev->regs, 0, sizeof(dev->regs));
+    u4800_cache(dev, 0);
+    dev->regs[5] = 1;
+    for (int reg = 0x22; reg <= 0x24; reg++)
+        u4800_window(reg, 0, 0xff);
+    u4800_bios(1);
+    cpu_cache_ext_enabled = 0;
+    cpu_update_waitstates();
 }
 
 static void *
-uni367c_probe_open(UNUSED(const device_t *info))
+u4800_init(UNUSED(const device_t *info))
 {
-    uni367c_probe_t *state = calloc(1, sizeof(*state));
+    u4800_t *dev = calloc(1, sizeof(*dev));
 
-    io_sethandler(0x0022, 2, uni367c_probe_read, NULL, NULL,
-                  uni367c_probe_write, NULL, NULL, state);
-
-    return state;
+    for (int i = 0; i < 4; i++)
+        mem_mapping_add(&dev->alias[i], (i + 1) * 0x20000, 0x20000,
+                        u4800_alias_read, u4800_alias_readw, u4800_alias_readl,
+                        u4800_alias_write, u4800_alias_writew, u4800_alias_writel,
+                        ram, MEM_MAPPING_INTERNAL, dev);
+    u4800_reset(dev);
+    io_sethandler(0x0022, 2, u4800_read, NULL, NULL, u4800_write, NULL, NULL, dev);
+    return dev;
 }
 
-static const device_t uni367c_probe_device = {
-    .name          = "UNIchip U4800-VLX indexed register probe",
-    .internal_name = "uni367cprobe_indexed",
-    .init          = uni367c_probe_open,
+static const device_t u4800_device = {
+    .name          = "UNIchip U4800-VLX (experimental)",
+    .internal_name = "u4800vlx",
+    .init          = u4800_init,
     .close         = free,
+    .reset         = u4800_reset,
 };
-#endif
 
 /* Laboratory board for firmware bring-up with ordinary AT peripherals. */
 int
@@ -567,9 +748,7 @@ machine_at_uni367c_probe_init(const machine_t *model)
     machine_at_common_init(model);
     device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
 
-#ifdef UNI367C_INDEXED_PROBE
-    device_add(&uni367c_probe_device);
-#endif
+    device_add(&u4800_device);
 
     if (fdc_current[0] == FDC_INTERNAL)
         device_add(&fdc_at_device);

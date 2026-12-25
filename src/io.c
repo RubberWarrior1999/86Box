@@ -496,9 +496,6 @@ inb_slow(uint16_t port)
 #endif
 
     io_cycle = 0;
-    if ((CS == 0xf000) && (((port >= 0x22) && (port <= 0x2f)) || (port == 0x80) ||
-                           (!found && (port != 0xeb) && (port != 0xed))))
-        pclog("UNI367C %04X R1 %04X %04X %d\n", cpu_state.pc, port, ret, found);
     io_log("[%04X:%08X] (%i, %i, %04i) in b(%04X) = %02X\n", CS, cpu_state.pc, in_smm, found, qfound, port, ret);
 
     if ((port & 0xfff8) == 0x0200)
@@ -601,9 +598,6 @@ outb(uint16_t port, uint8_t val)
     }
 
     io_cycle = 0;
-    if ((CS == 0xf000) && (((port >= 0x22) && (port <= 0x2f)) || (port == 0x80) ||
-                           (!found && (port != 0xeb) && (port != 0xed))))
-        pclog("UNI367C %04X W1 %04X %04X %d\n", cpu_state.pc, port, val, found);
     io_log("[%04X:%08X] (%i, %i, %04i) outb(%04X, %02X)\n", CS, cpu_state.pc, in_smm, found, qfound, port, val);
 
     if ((port & 0xfff8) == 0x0200)
@@ -701,9 +695,6 @@ inw(uint16_t port)
     }
 
     io_cycle = 0;
-    if ((CS == 0xf000) && (((port >= 0x22) && (port <= 0x2f)) || (port == 0x80) ||
-                           (!found && (port != 0xeb) && (port != 0xed))))
-        pclog("UNI367C %04X R2 %04X %04X %d\n", cpu_state.pc, port, ret, found);
     io_log("[%04X:%08X] (%i, %i, %04i) in w(%04X) = %04X\n", CS, cpu_state.pc, in_smm, found, qfound, port, ret);
 
     if ((port & 0xfff8) == 0x0200)
@@ -788,9 +779,6 @@ outw(uint16_t port, uint16_t val)
     }
 
     io_cycle = 0;
-    if ((CS == 0xf000) && (((port >= 0x22) && (port <= 0x2f)) || (port == 0x80) ||
-                           (!found && (port != 0xeb) && (port != 0xed))))
-        pclog("UNI367C %04X W2 %04X %04X %d\n", cpu_state.pc, port, val, found);
     io_log("[%04X:%08X] (%i, %i, %04i) outw(%04X, %04X)\n", CS, cpu_state.pc, in_smm, found, qfound, port, val);
 
     if ((port & 0xfff8) == 0x0200)
