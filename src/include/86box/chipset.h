@@ -78,6 +78,7 @@ extern const device_t grid1520_device;
 /* Headland */
 extern const device_t headland_gc10x_device;
 extern const device_t headland_gc113_device;
+extern const device_t headland_ht12a_device;
 extern const device_t headland_ht18a_device;
 extern const device_t headland_ht18b_device;
 extern const device_t headland_ht18c_device;

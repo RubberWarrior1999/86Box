@@ -1015,6 +1015,31 @@ machine_at_protechpm286ht18_init(const machine_t *model)
                                            &headland_ht18c_device);
 }
 
+static int
+machine_at_ht12_init(const machine_t *model, const char *even, const char *odd)
+{
+    int ret = bios_load_interleaved(even, odd, 0x000f0000, 65536, 0);
+    if (!bios_only && ret) {
+        machine_at_init(model);
+        device_add(&headland_ht12a_device);
+    }
+    return ret;
+}
+
+int
+machine_at_octekfoxii_init(const machine_t *model)
+{
+    return machine_at_ht12_init(model, "roms/machines/octekfoxii/286-fox2-even_32k.bin",
+                               "roms/machines/octekfoxii/286-fox2-odd_32k.bin");
+}
+
+int
+machine_at_bi025c_init(const machine_t *model)
+{
+    return machine_at_ht12_init(model, "roms/machines/bi025c/bi-025c-ht12_even.bin",
+                               "roms/machines/bi025c/bi-025c-ht12_odd.bin");
+}
+
 /* SCAMP */
 int
 machine_at_pcchipsm218_init(const machine_t *model)

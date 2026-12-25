@@ -40,6 +40,7 @@ add_library(chipset OBJECT
     grid1520.c
     gc100.c
     headland.c
+    headland_ht12.c
     ims8848.c
     intel_8018x.c
     intel_82335.c

@@ -328,6 +328,7 @@ enum {
     MACHINE_CHIPSET_WD76C10,
     MACHINE_CHIPSET_ZYMOS_POACH,
     MACHINE_CHIPSET_HT21,
+    MACHINE_CHIPSET_HT12,
     MACHINE_CHIPSET_MAX
 };
 
@@ -638,6 +639,8 @@ extern int             machine_at_n8810m30_init(const machine_t *);
 extern int             machine_at_pcchipsm216a_init(const machine_t *);
 extern int             machine_at_pcchipsm216_init(const machine_t *);
 extern int             machine_at_protechpm286ht18_init(const machine_t *);
+extern int             machine_at_octekfoxii_init(const machine_t *);
+extern int             machine_at_bi025c_init(const machine_t *);
 extern int             machine_at_pcchipsm218_init(const machine_t *);
 extern int             machine_at_pc7286_init(const machine_t *);
 
