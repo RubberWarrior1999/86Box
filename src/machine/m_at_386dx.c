@@ -334,6 +334,29 @@ machine_at_ecs386v_init(const machine_t *model)
     return ret;
 }
 
+int
+machine_at_atc1361_init(const machine_t *model)
+{
+    int ret;
+
+    ret = bios_load_linear("roms/machines/atc1361/ATC1361.BIN",
+                           0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+
+    device_add(&ali1429_device);
+
+    device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
+
+    if (fdc_current[0] == FDC_INTERNAL)
+        device_add(&fdc_at_device);
+
+    return ret;
+}
+
 /* OPTi 391 */
 static const device_config_t dataexpert386wb_config[] = {
     // clang-format off

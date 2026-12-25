@@ -760,6 +760,7 @@ extern int             machine_at_tandy4000_init(const machine_t *);
 
 /* ALi M1429 */
 extern int             machine_at_ecs386v_init(const machine_t *);
+extern int             machine_at_atc1361_init(const machine_t *);
 
 /* OPTi 391 */
 #ifdef EMU_DEVICE_H
