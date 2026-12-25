@@ -1354,6 +1354,62 @@ static const OpFn OP_TABLE(fpu_8087_df)[256] = {
 #else
 #    define ILLEGAL_a32 FPU_ILLEGAL_a32
 
+/* The IIT profiles use the interpreter. Preserve the identity of the
+   undefined escape handlers used by the recompiler. */
+#ifdef IS_DYNAREC
+#    define IIT_OP(handler, addr) FPU_ILLEGAL_a##addr
+#else
+#    define IIT_OP(handler, addr) handler##_a##addr
+
+static int
+op_iit_bank(uint32_t fetchdat)
+{
+    static const unsigned bank_by_modrm[] = { 0, 0, 2, 1 };
+
+    FP_ENTER();
+    if (fpu_softfloat)
+        FPU_check_pending_exceptions();
+    cpu_state.pc++;
+    x87_iit_select_bank(bank_by_modrm[fetchdat & 3]);
+    CLOCK_CYCLES_FPU(6 * cpu_multi);
+    return 0;
+}
+
+static int
+sf_iit_f4x4(uint32_t fetchdat)
+{
+    FP_ENTER();
+    FPU_check_pending_exceptions();
+    cpu_state.pc++;
+    clear_C1();
+    x87_iit_f4x4(fetchdat);
+    CLOCK_CYCLES_FPU(242 * cpu_multi);
+    return 0;
+}
+
+static int
+op_iit_f4x4(uint32_t fetchdat)
+{
+    if (fpu_softfloat)
+        return sf_iit_f4x4(fetchdat);
+    return x87_denormal_sf(fetchdat, sf_iit_f4x4);
+}
+
+#define IIT_ESCAPE(handler, addr)                                              \
+    static int handler##_a##addr(uint32_t fetchdat)                            \
+    {                                                                         \
+        if (!x87_is_iit_3c87())                                                \
+            return FPU_ILLEGAL_a##addr(fetchdat);                              \
+        return handler(fetchdat);                                             \
+    }
+
+IIT_ESCAPE(op_iit_bank, 16)
+IIT_ESCAPE(op_iit_bank, 32)
+IIT_ESCAPE(op_iit_f4x4, 16)
+IIT_ESCAPE(op_iit_f4x4, 32)
+#undef IIT_ESCAPE
+#endif
+
 const OpFn OP_TABLE(sf_fpu_d8_a16)[32] = {
     // clang-format off
     /*0x00*/    sf_FADDs_a16, sf_FMULs_a16, sf_FCOMs_a16, sf_FCOMPs_a16, sf_FSUBs_a16, sf_FSUBRs_a16, sf_FDIVs_a16, sf_FDIVRs_a16,
@@ -1968,8 +2024,8 @@ const OpFn OP_TABLE(sf_fpu_db_a16)[256] = {
     /*0xd0*/    ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
     /*0xd8*/    ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
     /*0xe0*/    sf_FNOP,      sf_FNOP,      sf_FNCLEX,    sf_FNINIT,    sf_FNOP,      sf_FNOP,      ILLEGAL_a16,  ILLEGAL_a16,
-    /*0xe8*/    ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
-    /*0xf0*/    ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
+    /*0xe8*/    IIT_OP(op_iit_bank, 16),  ILLEGAL_a16,  IIT_OP(op_iit_bank, 16),  IIT_OP(op_iit_bank, 16),  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
+    /*0xf0*/    ILLEGAL_a16,  IIT_OP(op_iit_f4x4, 16),  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
     /*0xf8*/    ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
     // clang-format on
 };
@@ -2008,8 +2064,8 @@ const OpFn OP_TABLE(sf_fpu_db_a32)[256] = {
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         sf_FNOP,        sf_FNOP,        sf_FNCLEX,       sf_FNINIT,       sf_FNOP,        sf_FNOP,        ILLEGAL_a32,       ILLEGAL_a32,
-        ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
-        ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
+        IIT_OP(op_iit_bank, 32),  ILLEGAL_a32,  IIT_OP(op_iit_bank, 32),  IIT_OP(op_iit_bank, 32),  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
+        ILLEGAL_a32,  IIT_OP(op_iit_f4x4, 32),  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
     // clang-format on
 };
@@ -3550,8 +3606,8 @@ const OpFn OP_TABLE(fpu_db_a16)[256] = {
         ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
         ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
         opFNOP,        opFNOP,        opFCLEX,       opFINIT,       opFNOP,        opFNOP,        ILLEGAL_a16,       ILLEGAL_a16,
-        ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
-        ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
+        IIT_OP(op_iit_bank, 16),  ILLEGAL_a16,  IIT_OP(op_iit_bank, 16),  IIT_OP(op_iit_bank, 16),  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
+        ILLEGAL_a16,  IIT_OP(op_iit_f4x4, 16),  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
         ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,  ILLEGAL_a16,
     // clang-format on
 };
@@ -3590,8 +3646,8 @@ const OpFn OP_TABLE(fpu_db_a32)[256] = {
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         opFNOP,        opFNOP,        opFCLEX,       opFINIT,       opFNOP,        opFNOP,        ILLEGAL_a32,       ILLEGAL_a32,
-        ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
-        ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
+        IIT_OP(op_iit_bank, 32),  ILLEGAL_a32,  IIT_OP(op_iit_bank, 32),  IIT_OP(op_iit_bank, 32),  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
+        ILLEGAL_a32,  IIT_OP(op_iit_f4x4, 32),  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
         ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,  ILLEGAL_a32,
     // clang-format on
 };
@@ -4599,4 +4655,5 @@ const OpFn OP_TABLE(nofpu_a32)[256] = {
 };
 #endif
 
+#undef IIT_OP
 #undef ILLEGAL

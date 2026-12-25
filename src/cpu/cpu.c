@@ -2759,6 +2759,28 @@ cpu_set(void)
             x87_timings = x87_timings_387;
             break;
 
+        case FPU_IIT3C87SX:
+        case FPU_IIT3C87:
+            x87_timings       = x87_timings_387;
+            x87_timings.fadd  = 24;
+            x87_timings.fmul  = 29;
+            x87_timings.fdiv  = 54;
+            x87_timings.fsqrt = 59;
+            /* Representative 3C87 DX measurements. The SX's bus operand
+               timings stay at the 387 values until measured separately. */
+            if (fpu_type == FPU_IIT3C87) {
+                x87_timings.fadd_32 = 23;
+                x87_timings.fadd_64 = 27;
+                x87_timings.fmul_32 = 29;
+                x87_timings.fmul_64 = 33;
+                x87_timings.fdiv_32 = 59;
+                x87_timings.fdiv_64 = 63;
+                x87_timings.fld_z1  = 24;
+                x87_timings.fld     = 24;
+                x87_timings.fcom    = 19;
+            }
+            break;
+
         case FPU_487SX:
         default:
             x87_timings     = x87_timings_486;

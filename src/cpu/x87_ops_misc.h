@@ -87,6 +87,8 @@ opFINIT(UNUSED(uint32_t fetchdat))
     uint64_t *p;
     FP_ENTER();
     cpu_state.pc++;
+    if (x87_is_iit_3c87())
+        x87_iit_select_bank(0);
     x87_set_control_word(x87_initial_control_word());
 #ifdef FPU_8087
     cpu_state.npxs &= 0x4700;
@@ -531,6 +533,8 @@ FSAVE(void)
     if (cpu_state.abrt)
         return 1; /* a faulting save leaves the FPU as it was */
 
+    if (x87_is_iit_3c87())
+        x87_iit_select_bank(0);
     x87_set_control_word(x87_initial_control_word());
 #ifdef FPU_8087
     cpu_state.npxs &= 0x4700;

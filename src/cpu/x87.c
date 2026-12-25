@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <string.h>
 #include <wchar.h>
 #define fplog 0
 #include <math.h>
@@ -17,6 +18,7 @@
 #include "x86seg_common.h"
 #include "x87_sf.h"
 #include "x87.h"
+#include "x87_ops_conv.h"
 #include "386_common.h"
 #include "softfloat3e/config.h"
 #include "softfloat3e/fpu_trans.h"
@@ -39,6 +41,99 @@ uint32_t x87_op_off;
 uint16_t x87_pc_seg;
 uint16_t x87_op_seg;
 uint8_t  x87_sf_written;
+
+/* IIT 3C87 manual, pp. 14–15: bank selection changes the data registers.
+   The control word, status, TOP and tag word are shared by all banks. */
+static unsigned iit_bank[2];
+static floatx80 iit_softfloat_banks[3][8];
+static struct {
+    double   value;
+    uint64_t packed;
+    uint8_t  format;
+} iit_legacy_banks[3][8];
+
+void
+x87_iit_select_bank(unsigned bank)
+{
+    unsigned *active = &iit_bank[!!fpu_softfloat];
+
+    if (bank == *active)
+        return;
+
+    if (fpu_softfloat) {
+        memcpy(iit_softfloat_banks[*active], fpu_state.st_space, sizeof(fpu_state.st_space));
+        memcpy(fpu_state.st_space, iit_softfloat_banks[bank], sizeof(fpu_state.st_space));
+    } else {
+        for (int i = 0; i < 8; i++) {
+            iit_legacy_banks[*active][i].value   = cpu_state.ST[i];
+            iit_legacy_banks[*active][i].packed  = cpu_state.MM[i].q;
+            iit_legacy_banks[*active][i].format  = cpu_state.tag[i] & (TAG_DENORMAL | TAG_UINT64);
+            cpu_state.ST[i]                     = iit_legacy_banks[bank][i].value;
+            cpu_state.MM[i].q                   = iit_legacy_banks[bank][i].packed;
+            cpu_state.tag[i]                    = (cpu_state.tag[i] & TAG_VALID) | iit_legacy_banks[bank][i].format;
+        }
+    }
+    *active = bank;
+}
+
+static floatx80
+x87_iit_coefficient(unsigned bank, unsigned reg)
+{
+    if (fpu_softfloat)
+        return iit_softfloat_banks[bank][reg];
+
+    const unsigned format = iit_legacy_banks[bank][reg].format;
+    const uint64_t packed = iit_legacy_banks[bank][reg].packed;
+    const double   value  = iit_legacy_banks[bank][reg].value;
+    x87_conv_t     converted;
+
+    if (format & TAG_DENORMAL)
+        return packFloatx80(signbit(value) != 0, 0, packed);
+    if (format & TAG_UINT64)
+        return i64_to_extF80((int64_t) packed);
+    x87_to80(value, &converted);
+    return (floatx80) { .signExp = (uint16_t) converted.begin, .signif = converted.eind.ll };
+}
+
+void
+x87_iit_f4x4(uint32_t fetchdat)
+{
+    floatx80                  vector[4];
+    floatx80                  results[4];
+    struct softfloat_status_t status = i387cw_to_softfloat_status_word(i387_get_control_word() | FPU_PR_80_BITS);
+
+    /* IIT documents a vector in bank 0 with all four operands present. */
+    if (iit_bank[!!fpu_softfloat] != 0) {
+        FPU_exception(fetchdat, FPU_EX_Invalid, 0);
+        return;
+    }
+    for (unsigned i = 0; i < 4; i++) {
+        if (IS_TAG_EMPTY(i)) {
+            FPU_exception(fetchdat, FPU_EX_Stack_Underflow, 0);
+            return;
+        }
+        vector[i] = FPU_read_regi(i);
+    }
+
+    /* IIT 3C87 manual, p. 26. Bank 2 contains columns 0 and 1;
+       bank 1 contains 2 and 3. Within each column, rows run backwards. */
+    for (unsigned row = 0; row < 4; row++) {
+        const floatx80 a = extF80_mul(vector[0], x87_iit_coefficient(2, 7 - row), &status);
+        const floatx80 b = extF80_mul(vector[1], x87_iit_coefficient(2, 3 - row), &status);
+        const floatx80 c = extF80_mul(vector[2], x87_iit_coefficient(1, 7 - row), &status);
+        const floatx80 d = extF80_mul(vector[3], x87_iit_coefficient(1, 3 - row), &status);
+        const floatx80 ab = extF80_add(a, b, &status);
+        const floatx80 abc = extF80_add(ab, c, &status);
+        results[row] = extF80_add(abc, d, &status);
+    }
+
+    /* Snapshot the input and finish all four calculations before committing
+       the vector. The exact microcode rounding order is not documented. */
+    if (!FPU_exception(fetchdat, status.softfloat_exceptionFlags, 0)) {
+        for (unsigned i = 0; i < 4; i++)
+            FPU_save_regi(results[i], i);
+    }
+}
 
 #ifdef ENABLE_FPU_X87_LOG
 int fpu_x87_do_log = ENABLE_FPU_X87_LOG;

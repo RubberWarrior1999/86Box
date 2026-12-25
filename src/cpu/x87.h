@@ -14,6 +14,15 @@ extern uint16_t x87_op_seg;
    the softfloat handlers (x87_sf_to_legacy, x87_ops.h) reads it */
 extern uint8_t x87_sf_written;
 
+static inline int
+x87_is_iit_3c87(void)
+{
+    return fpu_type == FPU_IIT3C87 || fpu_type == FPU_IIT3C87SX;
+}
+
+void x87_iit_select_bank(unsigned bank);
+void x87_iit_f4x4(uint32_t fetchdat);
+
 static __inline void
 x87_set_mmx(void)
 {
