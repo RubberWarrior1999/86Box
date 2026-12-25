@@ -1036,6 +1036,8 @@ extern int             machine_at_4dps_init(const machine_t *);
 
 /* UMC 8881 */
 extern int             machine_at_atc1415_init(const machine_t *);
+extern int             machine_at_atc1425a_init(const machine_t *);
+extern int             machine_at_atc1425b_init(const machine_t *);
 extern int             machine_at_84xxuuda_init(const machine_t *);
 extern int             machine_at_pl4600c_init(const machine_t *);
 extern int             machine_at_ecs486_init(const machine_t *);

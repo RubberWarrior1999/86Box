@@ -973,6 +973,41 @@ machine_at_sis_85c496_common_init(UNUSED(const machine_t *model))
     device_add_params(machine_get_kbc_device(machine), (void *) model->kbc_params);
 }
 
+static int
+machine_at_atc1425_init(const machine_t *model, const char *filename)
+{
+    const int ret = bios_load_linear(filename, 0x000e0000, 131072, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_common_init(model);
+    machine_at_sis_85c496_common_init(model);
+    device_add(&sis_85c496_device);
+
+    /* Both Award BIOSes return the same PCI IRQ routing table (INT 1Ah, AX=B10Eh). */
+    pci_register_slot(0x0B, PCI_CARD_NORMAL, 1, 2, 3, 4);
+    pci_register_slot(0x0D, PCI_CARD_NORMAL, 2, 3, 4, 1);
+    pci_register_slot(0x0F, PCI_CARD_NORMAL, 3, 4, 1, 2);
+
+    device_add_params(&w837x7_device, (void *) (W83787F | W837X7_KEY_89));
+    device_add(&intel_flash_bxt_device);
+
+    return ret;
+}
+
+int
+machine_at_atc1425a_init(const machine_t *model)
+{
+    return machine_at_atc1425_init(model, "roms/machines/atc1425a/1425AV20.ROM");
+}
+
+int
+machine_at_atc1425b_init(const machine_t *model)
+{
+    return machine_at_atc1425_init(model, "roms/machines/atc1425b/1425B231.ROM");
+}
+
 int
 machine_at_acerp3_init(const machine_t *model)
 {
