@@ -832,6 +832,51 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
          (machine_s->init != machine_at_pb410a_init)))
         return 0;
 
+    /* Experimental Evergreen candidates selected by emulated POST.
+       Physical compatibility has not been verified for each board. */
+    if (!strcmp(cpu_family->internal_name, "am5x86_evergreen_exp") &&
+        strcmp(machine_s->internal_name, "cs4031") &&
+        strcmp(machine_s->internal_name, "mvi486") &&
+        strcmp(machine_s->internal_name, "av4") &&
+        strcmp(machine_s->internal_name, "dtk461") &&
+        strcmp(machine_s->internal_name, "ali1429") &&
+        strcmp(machine_s->internal_name, "win471") &&
+        strcmp(machine_s->internal_name, "amis76") &&
+        strcmp(machine_s->internal_name, "486sp3") &&
+        strcmp(machine_s->internal_name, "decpclpv") &&
+        strcmp(machine_s->internal_name, "g486ip") &&
+        strcmp(machine_s->internal_name, "greenb") &&
+        strcmp(machine_s->internal_name, "ami495") &&
+        strcmp(machine_s->internal_name, "vi15g"))
+        return 0;
+
+    /* Generic regulated kit for older BIOSes. The SVC 486WB at 160 MHz
+       requires the separate experimental BIOS timer fix. */
+    if (!strcmp(cpu_family->internal_name, "am5x86_kit_bios_lab") &&
+        strcmp(machine_s->internal_name, "svc486wb") &&
+        strcmp(machine_s->internal_name, "isa486") &&
+        strcmp(machine_s->internal_name, "isa486c") &&
+        strcmp(machine_s->internal_name, "genoa486") &&
+        strcmp(machine_s->internal_name, "vantage4865c") &&
+        strcmp(machine_s->internal_name, "486vchd") &&
+        strcmp(machine_s->internal_name, "acerv10") &&
+        strcmp(machine_s->internal_name, "pci400ca") &&
+        strcmp(machine_s->internal_name, "c747") &&
+        strcmp(machine_s->internal_name, "d824") &&
+        strcmp(machine_s->internal_name, "tuliptc38") &&
+        strcmp(machine_s->internal_name, "sensation2") &&
+        strcmp(machine_s->internal_name, "cougar") &&
+        strcmp(machine_s->internal_name, "cobalt"))
+        return 0;
+
+    /* Restrict the experimental OEM module to the four tested machines. */
+    if (!strcmp(cpu_family->internal_name, "am5x86_oem_kit_lab") &&
+        strcmp(machine_s->internal_name, "vect486vl") &&
+        strcmp(machine_s->internal_name, "advantage40xxd") &&
+        strcmp(machine_s->internal_name, "valuepoint433") &&
+        strcmp(machine_s->internal_name, "pc330_6573"))
+        return 0;
+
     bus_speed = cpu_s->rspeed / cpu_s->multi;
 
     /* Require a documented bus limit for overclocked Pentium OverDrive profiles. */

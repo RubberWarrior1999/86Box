@@ -3610,6 +3610,125 @@ const cpu_family_t cpu_families[] = {
         }
     },
     {
+        /* Regulated module: 5 V is its input, not the Am5x86 core voltage.
+           Generic Evergreen specifications only; physical board combinations unverified. */
+        .package       = CPU_PKG_SOCKET1,
+        .manufacturer  = "AMD",
+        .name          = "Am5x86 (Evergreen 586, experimental)",
+        .internal_name = "am5x86_evergreen_exp",
+        .cpus          = (const CPU[]) {
+            {
+                .name               = "133 (P75, WT, experimental)",
+                .cpu_type           = CPU_ENH_Am486DX,
+                .fpus               = fpus_internal,
+                .rspeed             = 133333333,
+                .multi              = 4.0,
+                .voltage            = 5000,
+                .edx_reset          = 0x4e0,
+                .cpuid_model        = 0x4e0,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 24,
+                .mem_write_cycles   = 24,
+                .cache_read_cycles  = 12,
+                .cache_write_cycles = 12,
+                .atclk_div          = 16
+            },
+            /* Experimental 40 MHz x4; timings match the existing Am5x86-160. */
+            {
+                .name               = "160 (P90, WT, experimental)",
+                .cpu_type           = CPU_ENH_Am486DX,
+                .fpus               = fpus_internal,
+                .rspeed             = 160000000,
+                .multi              = 4.0,
+                .voltage            = 5000,
+                .edx_reset          = 0x4e0,
+                .cpuid_model        = 0x4e0,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 28,
+                .mem_write_cycles   = 28,
+                .cache_read_cycles  = 12,
+                .cache_write_cycles = 12,
+                .atclk_div          = 20
+            },
+            { .name = "", 0 }
+        }
+    },
+    {
+        /* Experimental OEM module with a 5 V input and a 3.45 V core. */
+        .package       = CPU_PKG_SOCKET1 | CPU_PKG_SOCKET3_PC330,
+        .manufacturer  = "AMD",
+        .name          = "Am5x86 (kit 5V, OEM experimental)",
+        .internal_name = "am5x86_oem_kit_lab",
+        .cpus          = (const CPU[]) {
+            {
+                .name               = "133 (P75, WT, experimental)",
+                .cpu_type           = CPU_ENH_Am486DX,
+                .fpus               = fpus_internal,
+                .rspeed             = 133333333,
+                .multi              = 4.0,
+                .voltage            = 5000,
+                .edx_reset          = 0x4e0,
+                .cpuid_model        = 0x4e0,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 24,
+                .mem_write_cycles   = 24,
+                .cache_read_cycles  = 12,
+                .cache_write_cycles = 12,
+                .atclk_div          = 16
+            },
+            { .name = "", 0 }
+        }
+    },
+    {
+        /* Regulated module: 5 V is its input, not the Am5x86 core voltage.
+           Generic regulated kit for BIOS investigation; no vendor compatibility claim. */
+        .package       = CPU_PKG_SOCKET1,
+        .manufacturer  = "AMD",
+        .name          = "Am5x86 (kit 5V, BIOS experimental)",
+        .internal_name = "am5x86_kit_bios_lab",
+        .cpus          = (const CPU[]) {
+            {
+                .name               = "133 (P75, WT, experimental)",
+                .cpu_type           = CPU_ENH_Am486DX,
+                .fpus               = fpus_internal,
+                .rspeed             = 133333333,
+                .multi              = 4.0,
+                .voltage            = 5000,
+                .edx_reset          = 0x4e0,
+                .cpuid_model        = 0x4e0,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 24,
+                .mem_write_cycles   = 24,
+                .cache_read_cycles  = 12,
+                .cache_write_cycles = 12,
+                .atclk_div          = 16
+            },
+            /* Experimental 40 MHz x4; timings match the existing Am5x86-160. */
+            {
+                .name               = "160 (P90, WT, experimental)",
+                .cpu_type           = CPU_ENH_Am486DX,
+                .fpus               = fpus_internal,
+                .rspeed             = 160000000,
+                .multi              = 4.0,
+                .voltage            = 5000,
+                .edx_reset          = 0x4e0,
+                .cpuid_model        = 0x4e0,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                .mem_read_cycles    = 28,
+                .mem_write_cycles   = 28,
+                .cache_read_cycles  = 12,
+                .cache_write_cycles = 12,
+                .atclk_div          = 20
+            },
+            { .name = "", 0 }
+        }
+    },
+    {
         .package       = CPU_PKG_SOCKET1,
         .manufacturer  = "Cyrix",
         .name          = "Cx486S",
