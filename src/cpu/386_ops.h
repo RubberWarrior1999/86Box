@@ -207,6 +207,30 @@ extern void x386_dynarec_log(const char *fmt, ...);
 #    include "x86_ops_mmx_pack.h"
 #    include "x86_ops_mmx_shift.h"
 #    include "x86_ops_mmx_emmi.h"
+#    include "x86_ops_sse.h"
+#    include "x86_ops_sse_arith.h"
+#    include "x86_ops_sse_cmp.h"
+#    include "x86_ops_sse_cvt.h"
+#    include "x86_ops_sse_logic.h"
+#    include "x86_ops_sse_mov.h"
+
+static int
+sse_prefetch(uint32_t fetchdat, int address32)
+{
+    if (address32) {
+        fetch_ea_32(fetchdat);
+    } else {
+        fetch_ea_16(fetchdat);
+    }
+    ILLEGAL_ON(cpu_mod == 3);
+    CLOCK_CYCLES(1);
+    return 0;
+}
+
+static int opSsePrefetch_a16(uint32_t fetchdat) { return sse_prefetch(fetchdat, 0); }
+static int opSsePrefetch_a32(uint32_t fetchdat) { return sse_prefetch(fetchdat, 1); }
+
+#    include "x86_sse_tables.h"
 #endif
 #include "x86_ops_mov.h"
 #ifdef OPS_286_386
@@ -426,6 +450,17 @@ op0F_l_a32(uint32_t fetchdat)
     return x86_2386_opcodes_0f[opcode | 0x300](fetchdat >> 8);
 }
 #else
+
+static int
+dispatch_0f(unsigned index, uint32_t fetchdat)
+{
+    if (!cpu_has_feature(CPU_FEATURE_SSE))
+        return x86_opcodes_0f[index](fetchdat);
+
+    OpFn sse = x86_sse_opcode(index, sse_repeat_prefix, (cpu_state.op32 ^ use32) & 0x100, 0, 0);
+    return (sse ? sse : x86_opcodes_0f[index])(fetchdat);
+}
+
 static int
 op0F_w_a16(uint32_t fetchdat)
 {
@@ -435,7 +470,7 @@ op0F_w_a16(uint32_t fetchdat)
 
     PREFETCH_PREFIX();
 
-    return x86_opcodes_0f[opcode](fetchdat >> 8);
+    return dispatch_0f(opcode, fetchdat >> 8);
 }
 static int
 op0F_l_a16(uint32_t fetchdat)
@@ -446,7 +481,7 @@ op0F_l_a16(uint32_t fetchdat)
 
     PREFETCH_PREFIX();
 
-    return x86_opcodes_0f[opcode | 0x100](fetchdat >> 8);
+    return dispatch_0f(opcode | 0x100, fetchdat >> 8);
 }
 static int
 op0F_w_a32(uint32_t fetchdat)
@@ -457,7 +492,7 @@ op0F_w_a32(uint32_t fetchdat)
 
     PREFETCH_PREFIX();
 
-    return x86_opcodes_0f[opcode | 0x200](fetchdat >> 8);
+    return dispatch_0f(opcode | 0x200, fetchdat >> 8);
 }
 static int
 op0F_l_a32(uint32_t fetchdat)
@@ -468,7 +503,7 @@ op0F_l_a32(uint32_t fetchdat)
 
     PREFETCH_PREFIX();
 
-    return x86_opcodes_0f[opcode | 0x300](fetchdat >> 8);
+    return dispatch_0f(opcode | 0x300, fetchdat >> 8);
 }
 #endif
 

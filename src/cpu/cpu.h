@@ -195,6 +195,7 @@ typedef struct {
 #define CR4_MCE    (1 << 6) /* Machine Check Exception */
 #define CR4_PGE    (1 << 7) /* Page Global Enabled */
 #define CR4_PCE    (1 << 8) /* Performance-Monitoring Counter enable */
+#define CR4_OSXMMEXCPT (1 << 10) /* OS support for SIMD floating-point exceptions */
 #define CR4_OSFXSR (1 << 9) /* Operating system support for FXSAVE and FXRSTOR instructions */
 
 #define CPL        ((cpu_state.seg_cs.access >> 5) & 3)
@@ -234,6 +235,28 @@ typedef union {
     int8_t   sb[8];
     float    f[2];
 } MMX_REG;
+
+typedef union {
+    uint64_t q[2];
+    int64_t  sq[2];
+    uint32_t l[4];
+    int32_t  sl[4];
+    uint16_t w[8];
+    int16_t  sw[8];
+    uint8_t  b[16];
+    int8_t   sb[16];
+    uint32_t f[4];
+} SSE_REG;
+
+#define SSE_MXCSR_MASK 0xffbfU
+
+typedef struct {
+    SSE_REG xmm[8];
+    uint32_t mxcsr;
+} sse_state_t;
+
+extern sse_state_t sse_state;
+
 
 typedef struct {
     /* IBM 386SLC/486SLC/486BL MSRs */
@@ -544,6 +567,7 @@ extern int hasfpu;
 #define CPU_FEATURE_SYSCALL (1 << 7)
 #define CPU_FEATURE_3DNOWE  (1 << 8)
 #define CPU_FEATURE_PSE36   (1 << 9)
+#define CPU_FEATURE_SSE     (1 << 10)
 
 extern uint32_t cpu_features;
 

@@ -191,6 +191,14 @@ extern void x86_setopcodes(const OpFn *opcodes, const OpFn *opcodes_0f);
 
 extern const OpFn *x86_opcodes;
 extern const OpFn *x86_opcodes_0f;
+
+/* Resolve SSE1 mandatory prefixes without changing legacy 0F instructions. */
+extern const OpFn ops_sse_0f[1024], ops_sse_f3_0f[1024], ops_sse_undefined;
+#ifdef USE_DYNAREC
+extern const OpFn dynarec_ops_sse_0f[1024], dynarec_ops_sse_f3_0f[1024], dynarec_ops_sse_undefined;
+#endif
+extern OpFn x86_sse_opcode(unsigned index, uint8_t repeat, int operand_override, int locked, int dynarec);
+
 extern const OpFn *x86_opcodes_d8_a16;
 extern const OpFn *x86_opcodes_d8_a32;
 extern const OpFn *x86_opcodes_d9_a16;

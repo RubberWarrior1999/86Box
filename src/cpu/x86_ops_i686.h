@@ -35,6 +35,80 @@ opSYSEXIT(uint32_t fetchdat)
     return ret;
 }
 
+/* SSE state shares the legacy 512-byte FXSAVE image with x87 and MMX. */
+static int
+fx_sse_state(unsigned operation)
+{
+    uint32_t addr = cpu_state.eaaddr;
+
+    if (operation == 7 && cpu_mod == 3) {
+        ILLEGAL_ON(cpu_rm != 0);
+        /* Memory writes are already ordered in the emulator. */
+        CLOCK_CYCLES(1);
+        return 0;
+    }
+
+    ILLEGAL_ON(cpu_mod == 3 || operation > 3);
+    if (operation >= 2) {
+        ILLEGAL_ON((cr0 & 4) || !(cr4 & CR4_OSFXSR));
+        if (cr0 & 8) {
+            x86_int(7);
+            return 1;
+        }
+        if (operation == 2) {
+            SEG_CHECK_READ(cpu_state.ea_seg);
+            CHECK_READ(cpu_state.ea_seg, addr, addr + 3);
+            uint32_t mxcsr = readmeml(easeg, addr);
+            if (cpu_state.abrt)
+                return 1;
+            if (mxcsr & ~SSE_MXCSR_MASK) {
+                x86gpf(NULL, 0);
+                return 1;
+            }
+            sse_state.mxcsr = mxcsr;
+        } else {
+            SEG_CHECK_WRITE(cpu_state.ea_seg);
+            CHECK_WRITE(cpu_state.ea_seg, addr, addr + 3);
+            writememl(easeg, addr, sse_state.mxcsr);
+        }
+        CLOCK_CYCLES(1);
+        return cpu_state.abrt;
+    }
+
+    if (operation == 0) {
+        SEG_CHECK_WRITE(cpu_state.ea_seg);
+        CHECK_WRITE(cpu_state.ea_seg, addr, addr + 287);
+        writememl(easeg, addr + 24, sse_state.mxcsr);
+        writememl(easeg, addr + 28, SSE_MXCSR_MASK);
+        for (unsigned i = 0; i < 8 && !cpu_state.abrt; i++) {
+            writememq(easeg, addr + 160 + i * 16, sse_state.xmm[i].q[0]);
+            if (!cpu_state.abrt)
+                writememq(easeg, addr + 168 + i * 16, sse_state.xmm[i].q[1]);
+        }
+    } else if (cr4 & CR4_OSFXSR) {
+        SEG_CHECK_READ(cpu_state.ea_seg);
+        CHECK_READ(cpu_state.ea_seg, addr, addr + 287);
+        sse_state_t restored;
+        restored.mxcsr = readmeml(easeg, addr + 24);
+        if (cpu_state.abrt)
+            return 1;
+        if (restored.mxcsr & ~SSE_MXCSR_MASK) {
+            x86gpf(NULL, 0);
+            return 1;
+        }
+        for (unsigned i = 0; i < 8; i++) {
+            restored.xmm[i].q[0] = readmemq(easeg, addr + 160 + i * 16);
+            if (cpu_state.abrt)
+                return 1;
+            restored.xmm[i].q[1] = readmemq(easeg, addr + 168 + i * 16);
+            if (cpu_state.abrt)
+                return 1;
+        }
+        sse_state = restored;
+    }
+    return cpu_state.abrt;
+}
+
 static int
 sf_fx_save_stor_common(uint32_t fetchdat, int bits)
 {
@@ -52,20 +126,29 @@ sf_fx_save_stor_common(uint32_t fetchdat, int bits)
         fetch_ea_16(fetchdat);
     }
 
-    if (cpu_state.eaaddr & 0xf) {
+    if (cpu_state.abrt)
+        return 1;
+    fxinst = cpu_reg;
+    const int has_sse = cpu_has_feature(CPU_FEATURE_SSE);
+    if (has_sse && fxinst > 1)
+        return fx_sse_state(fxinst);
+    if (has_sse)
+        ILLEGAL_ON(cpu_mod == 3);
+    FP_ENTER();
+
+    if ((cpu_state.eaaddr + (has_sse ? easeg : 0)) & 0xf) {
         x386_dynarec_log("Effective address %08X not on 16-byte boundary\n", cpu_state.eaaddr);
         x86gpf(NULL, 0);
         return cpu_state.abrt;
     }
-
-    fxinst = (rmdat >> 3) & 7;
 
     if ((fxinst > 1) || (cpu_mod == 3)) {
         x86illegal();
         return cpu_state.abrt;
     }
 
-    FP_ENTER();
+    if (has_sse && fx_sse_state(fxinst))
+        return 1;
 
     if (fxinst == 1) {
         /* FXRSTOR */
@@ -182,69 +265,8 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
     uint16_t fpus       = 0;
     int      i;
     int      mmx_tags = 0;
-    uint16_t exp      = 0x0000;
-    uint64_t mant     = 0x0000000000000000ULL;
-    uint64_t fraction;
-    uint8_t  jm;
-    uint8_t  valid;
-    /* Exp_all_1 Exp_all_0 Frac_all_0 J M FTW_Valid  |  Ent
-       ----------------------------------------------+------ */
-    uint8_t ftw_table_idx;
-    uint8_t ftw_table[48] = { 0x03,   /* 0         0         0          0 0 0          |  0x00 */
-                              0x02,   /* 0         0         0          0 0 1          |  0x01 */
-                              0x03,   /* 0         0         0          0 0 0          |  0x02 */
-                              0x02,   /* 0         0         0          0 1 1          |  0x03 */
-                              0x03,   /* 0         0         0          1 0 0          |  0x04 */
-                              0x00,   /* 0         0         0          1 0 1          |  0x05 */
-                              0x03,   /* 0         0         0          1 1 0          |  0x06 */
-                              0x00,   /* 0         0         0          1 1 1          |  0x07 */
-                              0x03,   /* 0         0         1          0 0 0          |  0x08 */
-                              0x02,   /* 0         0         1          0 0 1          |  0x09 */
-                              0x03,   /* 0         0         1          0 1 0          |  0x0a - Impossible */
-                              0x03,   /* 0         0         1          0 1 1          |  0x0b - Impossible */
-                              0x03,   /* 0         0         1          1 0 0          |  0x0c */
-                              0x02,   /* 0         0         1          1 0 1          |  0x0d */
-                              0x03,   /* 0         0         1          1 1 0          |  0x0e - Impossible */
-                              0x03,   /* 0         0         1          1 1 1          |  0x0f - Impossible */
-                              0x03,   /* 0         1         0          0 0 0          |  0x10 */
-                              0x02,   /* 0         1         0          0 0 1          |  0x11 */
-                              0x03,   /* 0         1         0          0 1 0          |  0x12 */
-                              0x02,   /* 0         1         0          0 1 1          |  0x13 */
-                              0x03,   /* 0         1         0          1 0 0          |  0x14 */
-                              0x02,   /* 0         1         0          1 0 1          |  0x15 */
-                              0x03,   /* 0         1         0          1 1 0          |  0x16 */
-                              0x02,   /* 0         1         0          1 1 1          |  0x17 */
-                              0x03,   /* 0         1         1          0 0 0          |  0x18 */
-                              0x01,   /* 0         1         1          0 0 1          |  0x19 */
-                              0x03,   /* 0         1         1          0 1 0          |  0x1a - Impossible */
-                              0x03,   /* 0         1         1          0 1 1          |  0x1b - Impossible */
-                              0x03,   /* 0         1         1          1 0 0          |  0x1c */
-                              0x01,   /* 0         1         1          1 0 1          |  0x1d */
-                              0x03,   /* 0         1         1          1 1 0          |  0x1e - Impossible */
-                              0x03,   /* 0         1         1          1 1 1          |  0x1f - Impossible */
-                              0x03,   /* 1         0         0          0 0 0          |  0x20 */
-                              0x02,   /* 1         0         0          0 0 1          |  0x21 */
-                              0x03,   /* 1         0         0          0 1 0          |  0x22 */
-                              0x02,   /* 1         0         0          0 1 1          |  0x23 */
-                              0x03,   /* 1         0         0          1 0 0          |  0x24 */
-                              0x02,   /* 1         0         0          1 0 1          |  0x25 */
-                              0x03,   /* 1         0         0          1 1 0          |  0x26 */
-                              0x02,   /* 1         0         0          1 1 1          |  0x27 */
-                              0x03,   /* 1         0         1          0 0 0          |  0x28 */
-                              0x02,   /* 1         0         1          0 0 1          |  0x29 */
-                              0x03,   /* 1         0         1          0 1 0          |  0x2a - Impossible */
-                              0x03,   /* 1         0         1          0 1 1          |  0x2b - Impossible */
-                              0x03,   /* 1         0         1          1 0 0          |  0x2c */
-                              0x02,   /* 1         0         1          1 0 1          |  0x2d */
-                              0x03,   /* 1         0         1          1 1 0          |  0x2e - Impossible */
-                              0x03 }; /* 1         0         1          1 1 1          |  0x2f - Impossible */
-                                      /* M is the most significant bit of the franction, so it is impossible
-                                         for M to o be 1 when the fraction is all 0's. */
-
     if (CPUID < 0x650)
         return ILLEGAL(fetchdat);
-
-    FP_ENTER();
 
     if (bits == 32) {
         fetch_ea_32(fetchdat);
@@ -252,13 +274,21 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
         fetch_ea_16(fetchdat);
     }
 
-    if (cpu_state.eaaddr & 0xf) {
+    if (cpu_state.abrt)
+        return 1;
+    fxinst = cpu_reg;
+    const int has_sse = cpu_has_feature(CPU_FEATURE_SSE);
+    if (has_sse && fxinst > 1)
+        return fx_sse_state(fxinst);
+    if (has_sse)
+        ILLEGAL_ON(cpu_mod == 3);
+    FP_ENTER();
+
+    if ((cpu_state.eaaddr + (has_sse ? easeg : 0)) & 0xf) {
         x386_dynarec_log("Effective address %08X not on 16-byte boundary\n", cpu_state.eaaddr);
         x86gpf(NULL, 0);
         return cpu_state.abrt;
     }
-
-    fxinst = (rmdat >> 3) & 7;
 
     if ((fxinst > 1) || (cpu_mod == 3)) {
         x86illegal();
@@ -267,6 +297,9 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
 
     old_eaaddr = cpu_state.eaaddr;
 
+    if (has_sse && fx_sse_state(fxinst))
+        return 1;
+
     if (fxinst == 1) {
         /* FXRSTOR */
         cpu_state.npxc = readmemw(easeg, cpu_state.eaaddr);
@@ -274,7 +307,7 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
         cpu_state.npxc = (cpu_state.npxc & ~FPU_CW_Reserved_Bits) | 0x0040;
         codegen_set_rounding_mode((cpu_state.npxc >> 10) & 3);
         cpu_state.TOP = (fpus >> 11) & 7;
-        cpu_state.npxs &= fpus & ~0x3800;
+        cpu_state.npxs = fpus & ~FPU_SW_Top;
 
         if (bits == 32)
             x87_pc_off = readmeml(easeg, cpu_state.eaaddr + 8);
@@ -292,22 +325,19 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
         x87_op_seg = readmemw(easeg, cpu_state.eaaddr + 20);
 
         for (i = 0; i <= 7; i++) {
+            const unsigned reg_index = (cpu_state.TOP + i) & 7;
+            floatx80 reg;
+
             cpu_state.eaaddr = old_eaaddr + 32 + (i << 4);
-            mant             = readmemq(easeg, cpu_state.eaaddr);
-            fraction         = mant & 0x7fffffffffffffffULL;
-            exp              = readmemw(easeg, cpu_state.eaaddr + 8);
-            jm               = (mant >> 62) & 0x03;
-            valid            = !(ftwb & (1 << i));
+            reg.signif = readmemq(easeg, cpu_state.eaaddr);
+            reg.signExp = readmemw(easeg, cpu_state.eaaddr + 8);
+            if (cpu_state.abrt)
+                return cpu_state.abrt;
 
-            ftw_table_idx = (!!(exp == 0x1111)) << 5;
-            ftw_table_idx |= (!!(exp == 0x0000)) << 4;
-            ftw_table_idx |= (!!(fraction == 0x0000000000000000ULL)) << 3;
-            ftw_table_idx |= (jm << 1);
-            ftw_table_idx |= valid;
-
-            rec_ftw |= (ftw_table[ftw_table_idx] << (i << 1));
-
-            if (exp == 0xffff)
+            /* The register slots start at ST(0), while FTW uses physical register order. */
+            const unsigned tag = (ftwb & (1 << reg_index)) ? FPU_tagof(reg) : X87_TAG_EMPTY;
+            rec_ftw |= tag << (reg_index * 2);
+            if (reg.signExp == 0xffff)
                 mmx_tags++;
         }
 
@@ -336,25 +366,10 @@ fx_save_stor_common(uint32_t fetchdat, int bits)
         CLOCK_CYCLES(1);
     } else {
         /* FXSAVE */
-        if ((twd & 0x0003) != 0x0003)
-            ftwb |= 0x01;
-        if ((twd & 0x000c) != 0x000c)
-            ftwb |= 0x02;
-        if ((twd & 0x0030) != 0x0030)
-            ftwb |= 0x04;
-        if ((twd & 0x00c0) != 0x00c0)
-            ftwb |= 0x08;
-        if ((twd & 0x0300) != 0x0300)
-            ftwb |= 0x10;
-        if ((twd & 0x0c00) != 0x0c00)
-            ftwb |= 0x20;
-        if ((twd & 0x3000) != 0x3000)
-            ftwb |= 0x40;
-        if ((twd & 0xc000) != 0xc000)
-            ftwb |= 0x80;
-
+        ftwb = pack_FPU_TW(twd);
+        fpus = (cpu_state.npxs & ~FPU_SW_Top) | ((cpu_state.TOP & 7) << 11);
         writememw(easeg, cpu_state.eaaddr, cpu_state.npxc);
-        writememw(easeg, cpu_state.eaaddr + 2, cpu_state.npxs);
+        writememw(easeg, cpu_state.eaaddr + 2, fpus);
         writememb(easeg, cpu_state.eaaddr + 4, ftwb);
 
         writememw(easeg, cpu_state.eaaddr + 6, x87_op);

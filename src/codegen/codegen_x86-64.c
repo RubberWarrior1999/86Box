@@ -832,6 +832,8 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
 
     codegen_timing_start();
 
+    uint8_t sse_repeat = 0;
+    OpFn sse_op = NULL;
     while (!over) {
         switch (opcode) {
             case 0x0f:
@@ -960,10 +962,12 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
                 break;
 
             case 0xf2: /*REPNE*/
+                sse_repeat = 0xf2;
                 op_table        = x86_dynarec_opcodes_REPNE;
                 recomp_op_table = recomp_opcodes_REPNE;
                 break;
             case 0xf3: /*REPE*/
+                sse_repeat = 0xf3;
                 op_table        = x86_dynarec_opcodes_REPE;
                 recomp_op_table = recomp_opcodes_REPE;
                 break;
@@ -982,6 +986,14 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
     }
 
 generate_call:
+    if (op_table == x86_dynarec_opcodes_0f) {
+        sse_op = x86_sse_opcode(opcode | op_32, sse_repeat, (op_32 ^ use32) & 0x100, in_lock, 1);
+        if (sse_op) {
+            recomp_op_table = NULL;
+            if (sse_op != dynarec_ops_sse_undefined)
+                test_modrm = 0;
+        }
+    }
     codegen_timing_opcode(opcode, fetchdat, op_32, op_pc);
 
     codegen_accumulate(ACCREG_cycles, -codegen_block_cycles);
@@ -1049,7 +1061,7 @@ codegen_skip:
         /* This is always ILLEGAL. */
         op = x86_dynarec_opcodes_3DNOW[0xff];
     else
-        op = op_table[((opcode >> opcode_shift) | op_32) & opcode_mask];
+        op = sse_op ? sse_op : op_table[((opcode >> opcode_shift) | op_32) & opcode_mask];
 
     if (op_ssegs != last_ssegs) {
         last_ssegs = op_ssegs;

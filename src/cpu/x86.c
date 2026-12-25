@@ -237,6 +237,8 @@ makeznptable(void)
 static void
 reset_common(int hard)
 {
+    sse_state = (sse_state_t) { .mxcsr = 0x1f80 };
+
 #ifdef ENABLE_X86_LOG
     if (hard)
         x86_log("x86 reset\n");

@@ -8685,6 +8685,33 @@ const cpu_family_t cpu_families[] = {
             { .name = "", 0 }
         }
     },
+    {
+        .package       = CPU_PKG_SOCKET370,
+        .manufacturer  = "VIA",
+        .name          = "C3 (Nehemiah, provisional)",
+        .internal_name = "c3_nehemiah",
+        .cpus          = (const CPU[]) {
+            {
+                .name               = "1000/133 (7.5x)",
+                .cpu_type           = CPU_CYRIX3S,
+                .fpus               = fpus_internal,
+                .rspeed             = 1000000000,
+                .multi              = 7.5,
+                .voltage            = 1400,
+                .edx_reset          = 0x691,
+                .cpuid_model        = 0x691,
+                .cyrix_id           = 0,
+                .cpu_flags          = CPU_SUPPORTS_DYNAREC | CPU_FIXED_MULTIPLIER,
+                /* The provisional profile inherits the Ezra-T timings. */
+                .mem_read_cycles    = 90,
+                .mem_write_cycles   = 90,
+                .cache_read_cycles  = 25,
+                .cache_write_cycles = 25,
+                .atclk_div          = 120
+            },
+            { .name = "", 0 }
+        }
+    },
     { .package = 0, 0 }
   // clang-format on
 };

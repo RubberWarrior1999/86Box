@@ -72,7 +72,8 @@ enum {
     CPUID_PAT       = (1 << 16), /* Page Attribute Table */
     CPUID_PSE36     = (1 << 17), /* 36-bit Page Size Extension */
     CPUID_MMX       = (1 << 23), /* MMX technology */
-    CPUID_FXSR      = (1 << 24)  /* FXSAVE and FXRSTOR instructions */
+    CPUID_FXSR      = (1 << 24), /* FXSAVE and FXRSTOR instructions */
+    CPUID_SSE       = (1 << 25)
 };
 
 /* Additional flags returned by CPUID function 0x80000001 */
@@ -87,6 +88,7 @@ enum {
 
 /* Make sure this is as low as possible. */
 cpu_state_t cpu_state;
+sse_state_t sse_state;
 fpu_state_t fpu_state;
 
 /* Place this immediately after. */
@@ -377,16 +379,126 @@ cpu_family_is_c3_model7(const cpu_family_t *family)
 }
 
 static int
-cpu_family_is_ezrat(const cpu_family_t *family)
+cpu_family_is_nehemiah(const cpu_family_t *family)
 {
-    return !strcmp(family->internal_name, "c3_ezrat");
+    return !strcmp(family->internal_name, "c3_nehemiah");
+}
+
+static int
+cpu_family_uses_ezrat_core(const cpu_family_t *family)
+{
+    return !strcmp(family->internal_name, "c3_ezrat") || cpu_family_is_nehemiah(family);
+}
+
+static void
+cpu_set_cmov_fpu_opcodes(void)
+{
+#ifdef USE_DYNAREC
+    if (fpu_softfloat) {
+        x86_dynarec_opcodes_da_a16 = dynarec_ops_sf_fpu_686_da_a16;
+        x86_dynarec_opcodes_da_a32 = dynarec_ops_sf_fpu_686_da_a32;
+        x86_dynarec_opcodes_db_a16 = dynarec_ops_sf_fpu_686_db_a16;
+        x86_dynarec_opcodes_db_a32 = dynarec_ops_sf_fpu_686_db_a32;
+        x86_dynarec_opcodes_df_a16 = dynarec_ops_sf_fpu_686_df_a16;
+        x86_dynarec_opcodes_df_a32 = dynarec_ops_sf_fpu_686_df_a32;
+    } else {
+        x86_dynarec_opcodes_da_a16 = dynarec_ops_fpu_686_da_a16;
+        x86_dynarec_opcodes_da_a32 = dynarec_ops_fpu_686_da_a32;
+        x86_dynarec_opcodes_db_a16 = dynarec_ops_fpu_686_db_a16;
+        x86_dynarec_opcodes_db_a32 = dynarec_ops_fpu_686_db_a32;
+        x86_dynarec_opcodes_df_a16 = dynarec_ops_fpu_686_df_a16;
+        x86_dynarec_opcodes_df_a32 = dynarec_ops_fpu_686_df_a32;
+    }
+#endif
+    if (fpu_softfloat) {
+        x86_opcodes_da_a16 = ops_sf_fpu_686_da_a16;
+        x86_opcodes_da_a32 = ops_sf_fpu_686_da_a32;
+        x86_opcodes_db_a16 = ops_sf_fpu_686_db_a16;
+        x86_opcodes_db_a32 = ops_sf_fpu_686_db_a32;
+        x86_opcodes_df_a16 = ops_sf_fpu_686_df_a16;
+        x86_opcodes_df_a32 = ops_sf_fpu_686_df_a32;
+    } else {
+        x86_opcodes_da_a16 = ops_fpu_686_da_a16;
+        x86_opcodes_da_a32 = ops_fpu_686_da_a32;
+        x86_opcodes_db_a16 = ops_fpu_686_db_a16;
+        x86_opcodes_db_a32 = ops_fpu_686_db_a32;
+        x86_opcodes_df_a16 = ops_fpu_686_df_a16;
+        x86_opcodes_df_a32 = ops_fpu_686_df_a32;
+    }
+}
+
+
+OpFn
+x86_sse_opcode(unsigned index, uint8_t repeat, int operand_override, int locked, int dynarec)
+{
+    if (!cpu_has_feature(CPU_FEATURE_SSE))
+        return NULL;
+
+    const OpFn *packed = ops_sse_0f;
+    const OpFn *scalar = ops_sse_f3_0f;
+    OpFn illegal = ops_sse_undefined;
+#ifdef USE_DYNAREC
+    if (dynarec) {
+        packed = dynarec_ops_sse_0f;
+        scalar = dynarec_ops_sse_f3_0f;
+        illegal = dynarec_ops_sse_undefined;
+    }
+#endif
+    if ((index & 0xff) == 0x0f || (index & 0xff) == 0x0e)
+        return illegal; /* 3DNow! and FEMMS */
+    if (!packed[index])
+        return NULL;
+    if (locked)
+        return illegal;
+    if (repeat == 0xf3)
+        return scalar[index] ? scalar[index] : illegal;
+    return repeat || operand_override ? illegal : packed[index];
+}
+
+static void
+cpu_set_nehemiah_opcodes(void)
+{
+    static OpFn nehemiah_0f[1024];
+#ifdef USE_DYNAREC
+    static OpFn dynarec_nehemiah_0f[1024];
+#endif
+
+    memcpy(nehemiah_0f, ops_winchip2_0f, sizeof(nehemiah_0f));
+#ifdef USE_DYNAREC
+    memcpy(dynarec_nehemiah_0f, dynarec_ops_winchip2_0f, sizeof(dynarec_nehemiah_0f));
+#endif
+
+    /* Install CMOVcc (0F 40-4F) for all operand and address sizes. */
+    for (unsigned opcode = 0x40; opcode < 1024; opcode += 0x100) {
+        memcpy(nehemiah_0f + opcode, ops_pentiumpro_0f + opcode, 16 * sizeof(OpFn));
+#ifdef USE_DYNAREC
+        memcpy(dynarec_nehemiah_0f + opcode, dynarec_ops_pentiumpro_0f + opcode, 16 * sizeof(OpFn));
+#endif
+    }
+
+    /* 0F AE /0 and /1 share the existing FXSAVE/FXRSTOR decoder. */
+    for (unsigned opcode = 0xae; opcode < 1024; opcode += 0x100) {
+        nehemiah_0f[opcode] = ops_pentium2d_0f[opcode];
+#ifdef USE_DYNAREC
+        dynarec_nehemiah_0f[opcode] = dynarec_ops_pentium2d_0f[opcode];
+#endif
+    }
+
+#ifdef USE_DYNAREC
+    x86_setopcodes(ops_386, nehemiah_0f, dynarec_ops_386, dynarec_nehemiah_0f);
+#else
+    x86_setopcodes(ops_386, nehemiah_0f);
+#endif
 }
 
 static uint32_t
 cpu_c3_reset_fcr(const cpu_family_t *family)
 {
+    if (cpu_family_is_nehemiah(family))
+        return 0x903b9282 & ~(1U << 20);
+
     /* The measured Ezra-T profile advertises CMPXCHG8B at startup. */
-    if (cpu_family_is_ezrat(family))
+    if (cpu_family_uses_ezrat_core(family))
         return 0x903b9282;
     if (cpu_family_is_c3_model7(family))
         return 0x903b9280; /* Samuel 2 and Ezra datasheets, Appendix A. */
@@ -425,7 +537,7 @@ cpu_is_eligible(const cpu_family_t *cpu_family, int cpu, int machine)
         return 1;
 
     /* The C3 additions have only been checked on the CUV4X-LS. */
-    if ((cpu_family_is_c3_model7(cpu_family) || cpu_family_is_ezrat(cpu_family)) &&
+    if ((cpu_family_is_c3_model7(cpu_family) || cpu_family_uses_ezrat_core(cpu_family)) &&
         (machine_s->init != machine_at_cuv4xls_init))
         return 0;
 
@@ -1734,42 +1846,13 @@ cpu_set(void)
                 x86_setopcodes(ops_386, ops_pentium2_0f, dynarec_ops_386, dynarec_ops_pentium2_0f);
             else
                 x86_setopcodes(ops_386, ops_pentiumpro_0f, dynarec_ops_386, dynarec_ops_pentiumpro_0f);
-            if (fpu_softfloat) {
-                x86_dynarec_opcodes_da_a16 = dynarec_ops_sf_fpu_686_da_a16;
-                x86_dynarec_opcodes_da_a32 = dynarec_ops_sf_fpu_686_da_a32;
-                x86_dynarec_opcodes_db_a16 = dynarec_ops_sf_fpu_686_db_a16;
-                x86_dynarec_opcodes_db_a32 = dynarec_ops_sf_fpu_686_db_a32;
-                x86_dynarec_opcodes_df_a16 = dynarec_ops_sf_fpu_686_df_a16;
-                x86_dynarec_opcodes_df_a32 = dynarec_ops_sf_fpu_686_df_a32;
-            } else {
-                x86_dynarec_opcodes_da_a16 = dynarec_ops_fpu_686_da_a16;
-                x86_dynarec_opcodes_da_a32 = dynarec_ops_fpu_686_da_a32;
-                x86_dynarec_opcodes_db_a16 = dynarec_ops_fpu_686_db_a16;
-                x86_dynarec_opcodes_db_a32 = dynarec_ops_fpu_686_db_a32;
-                x86_dynarec_opcodes_df_a16 = dynarec_ops_fpu_686_df_a16;
-                x86_dynarec_opcodes_df_a32 = dynarec_ops_fpu_686_df_a32;
-            }
 #else
             if (cpu_s->cpu_type == CPU_PENTIUM2D)
                 x86_setopcodes(ops_386, ops_pentium2d_0f);
             else
                 x86_setopcodes(ops_386, ops_pentium2_0f);
 #endif /* USE_DYNAREC */
-            if (fpu_softfloat) {
-                x86_opcodes_da_a16 = ops_sf_fpu_686_da_a16;
-                x86_opcodes_da_a32 = ops_sf_fpu_686_da_a32;
-                x86_opcodes_db_a16 = ops_sf_fpu_686_db_a16;
-                x86_opcodes_db_a32 = ops_sf_fpu_686_db_a32;
-                x86_opcodes_df_a16 = ops_sf_fpu_686_df_a16;
-                x86_opcodes_df_a32 = ops_sf_fpu_686_df_a32;
-            } else {
-                x86_opcodes_da_a16 = ops_fpu_686_da_a16;
-                x86_opcodes_da_a32 = ops_fpu_686_da_a32;
-                x86_opcodes_db_a16 = ops_fpu_686_db_a16;
-                x86_opcodes_db_a32 = ops_fpu_686_db_a32;
-                x86_opcodes_df_a16 = ops_fpu_686_df_a16;
-                x86_opcodes_df_a32 = ops_fpu_686_df_a32;
-            }
+            cpu_set_cmov_fpu_opcodes();
 
             timing_rr  = 1; /* register dest - register src */
             timing_rm  = 2; /* register dest - memory src */
@@ -1818,11 +1901,16 @@ cpu_set(void)
             break;
 
         case CPU_CYRIX3S:
+            if (cpu_family_is_nehemiah(cpu_f)) {
+                cpu_set_nehemiah_opcodes();
+                cpu_set_cmov_fpu_opcodes();
+            } else {
 #ifdef USE_DYNAREC
-            x86_setopcodes(ops_386, ops_winchip2_0f, dynarec_ops_386, dynarec_ops_winchip2_0f);
+                x86_setopcodes(ops_386, ops_winchip2_0f, dynarec_ops_386, dynarec_ops_winchip2_0f);
 #else
-            x86_setopcodes(ops_386, ops_winchip2_0f);
+                x86_setopcodes(ops_386, ops_winchip2_0f);
 #endif /* USE_DYNAREC */
+            }
             timing_rr  = 1; /* register dest - register src */
             timing_rm  = 2; /* register dest - memory src */
             timing_mr  = 2; /* memory dest   - register src */
@@ -1857,6 +1945,10 @@ cpu_set(void)
             cpu_features = CPU_FEATURE_RDTSC | CPU_FEATURE_MMX | CPU_FEATURE_MSR | CPU_FEATURE_CR4 | CPU_FEATURE_3DNOW;
             msr.fcr      = cpu_c3_reset_fcr(cpu_f);
             cpu_CR4_mask = CR4_TSD | CR4_DE | CR4_MCE | CR4_PCE | CR4_PGE;
+            if (cpu_family_is_nehemiah(cpu_f)) {
+                cpu_features = (cpu_features & ~CPU_FEATURE_3DNOW) | CPU_FEATURE_SSE;
+                cpu_CR4_mask |= CR4_PSE | CR4_OSFXSR | CR4_OSXMMEXCPT;
+            }
 
             cpu_cyrix_alignment = 1;
 
@@ -2595,7 +2687,8 @@ cpu_CPUID(void)
         case CPU_CYRIX3S: {
             const int is_ezra    = cpu_family_is_ezra(cpu_f);
             const int is_samuel2 = cpu_family_is_samuel2(cpu_f);
-            const int is_ezrat   = cpu_family_is_ezrat(cpu_f);
+            const int is_nehemiah = cpu_family_is_nehemiah(cpu_f);
+            const int is_ezrat   = cpu_family_uses_ezrat_core(cpu_f);
             const int has_l2     = is_ezra || is_samuel2 || is_ezrat;
             const int has_cx8    = is_ezrat ? !!(msr.fcr & (1 << 1)) : cpu_has_feature(CPU_FEATURE_CX8);
 
@@ -2616,6 +2709,8 @@ cpu_CPUID(void)
                     EAX = ((msr.fcr2 & 0x0ff0) ? ((msr.fcr2 & 0x0ff0) | (CPUID & 0xf00f)) : CPUID);
                     EBX = ECX = 0;
                     EDX       = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
+                    if (is_nehemiah)
+                        EDX |= CPUID_PSE | CPUID_CMOV | CPUID_FXSR | CPUID_SSE;
                     if (!is_ezra && !is_ezrat)
                         EDX |= CPUID_MCE;
                     if (has_cx8)
@@ -2631,11 +2726,13 @@ cpu_CPUID(void)
                 case 0x80000001:
                     EAX = CPUID;
                     EDX = CPUID_FPU | CPUID_DE | CPUID_TSC | CPUID_MSR | CPUID_MMX | CPUID_MTRR;
+                    if (is_nehemiah)
+                        EDX |= CPUID_CMOV;
                     if (!is_ezra && !is_ezrat)
                         EDX |= CPUID_MCE;
                     if (has_l2)
                         EBX = ECX = 0;
-                    if (!has_l2 || (msr.fcr & (1 << 20)))
+                    if (!is_nehemiah && (!has_l2 || (msr.fcr & (1 << 20))))
                         EDX |= CPUID_3DNOW;
                     if (has_cx8)
                         EDX |= CPUID_CMPXCHG8B;
@@ -2644,6 +2741,12 @@ cpu_CPUID(void)
                     break;
                 case 0x80000002:      /* Processor name string */
                     EAX = 0x20414956; /* VIA */
+                    if (is_nehemiah) {
+                        EBX = 0x4e203343; /* C3 N */
+                        ECX = 0x6d656865; /* ehem */
+                        EDX = 0x00686169; /* iah */
+                        break;
+                    }
                     if (is_ezrat) {
                         EBX = 0x45203343; /* C3 E */
                         ECX = 0x0061727a; /* zra */
@@ -2850,7 +2953,7 @@ cpu_RDMSR(void)
                 /* EBL_CR_POWERON - Processor Hard Power-On Configuration */
                 case 0x2a:
                     EDX = 0;
-                    if (cpu_family_is_c3_model7(cpu_f) || cpu_family_is_ezrat(cpu_f)) {
+                    if (cpu_family_is_c3_model7(cpu_f) || cpu_family_uses_ezrat_core(cpu_f)) {
                         /* EBL_CR_POWERON readback encodings, indexed by half steps from 4x. */
                         static const uint8_t bf_codes[] = {
                             0x2, 0x6, 0x0, 0x4, 0xb, 0xf, 0x9, 0xd, 0xa, 0xe, 0x8, 0x7, 0x3

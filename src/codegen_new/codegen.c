@@ -406,6 +406,8 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
 
     codegen_timing_start();
 
+    uint8_t sse_repeat = 0;
+    OpFn sse_op = NULL;
     while (!over) {
         switch (opcode) {
             case 0x0f:
@@ -561,6 +563,7 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
                 break;
 
             case 0xf2: /*REPNE*/
+                sse_repeat = 0xf2;
 #ifdef DEBUG_EXTRA
                 last_prefix = 0xf2;
 #endif
@@ -568,6 +571,7 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
                 recomp_op_table = NULL; // recomp_opcodes_REPNE;
                 break;
             case 0xf3: /*REPE*/
+                sse_repeat = 0xf3;
 #ifdef DEBUG_EXTRA
                 last_prefix = 0xf3;
 #endif
@@ -590,6 +594,14 @@ codegen_generate_call(uint8_t opcode, OpFn op, uint32_t fetchdat, uint32_t new_p
     }
 
 generate_call:
+    if (op_table == x86_dynarec_opcodes_0f) {
+        sse_op = x86_sse_opcode(opcode | op_32, sse_repeat, (op_32 ^ use32) & 0x100, in_lock, 1);
+        if (sse_op) {
+            recomp_op_table = NULL;
+            if (sse_op != dynarec_ops_sse_undefined)
+                test_modrm = 0;
+        }
+    }
     codegen_instructions[block->ins].pc        = cpu_state.oldpc;
     codegen_instructions[block->ins].op_ssegs  = last_op_ssegs;
     codegen_instructions[block->ins].op_ea_seg = last_op_ea_seg;
@@ -620,7 +632,7 @@ generate_call:
             codegen_accumulate(ir, ACCREG_cycles, jump_cycles);
     }
 
-    if (op_table == x86_dynarec_opcodes_0f && opcode == 0x0f) {
+    if (!sse_op && op_table == x86_dynarec_opcodes_0f && opcode == 0x0f) {
         /*3DNow opcodes are stored after ModR/M, SIB and any offset*/
         uint8_t  modrm     = fetchdat & 0xff;
         uint8_t  sib       = (fetchdat >> 8) & 0xff;
@@ -706,7 +718,7 @@ codegen_skip:
         /* This is always ILLEGAL. */
         op = x86_dynarec_opcodes_3DNOW[0xff];
     else
-        op = op_table[((opcode >> opcode_shift) | op_32) & opcode_mask];
+        op = sse_op ? sse_op : op_table[((opcode >> opcode_shift) | op_32) & opcode_mask];
 
     if (!test_modrm || (op_table == x86_dynarec_opcodes && opcode_modrm[opcode]) || (op_table == x86_dynarec_opcodes_0f && opcode_0f_modrm[opcode]) || (op_table == x86_dynarec_opcodes_3DNOW)) {
         int stack_offset = 0;

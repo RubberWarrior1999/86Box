@@ -856,9 +856,13 @@ opREPNE(uint32_t fetchdat)
     CLOCK_CYCLES(2);
     PREFETCH_PREFIX();
     rep_op = fetchdat & 0xff;
-    if (x86_opcodes_REPNE[(fetchdat & 0xff) | cpu_state.op32])
-        return x86_opcodes_REPNE[(fetchdat & 0xff) | cpu_state.op32](fetchdat >> 8);
-    return x86_opcodes[(fetchdat & 0xff) | cpu_state.op32](fetchdat >> 8);
+    unsigned index = (fetchdat & 0xff) | cpu_state.op32;
+    OpFn handler = x86_opcodes_REPNE[index];
+    uint8_t previous = sse_repeat_prefix;
+    sse_repeat_prefix = 0xf2;
+    int result = (handler ? handler : x86_opcodes[index])(fetchdat >> 8);
+    sse_repeat_prefix = previous;
+    return result;
 }
 static int
 opREPE(uint32_t fetchdat)
@@ -871,7 +875,11 @@ opREPE(uint32_t fetchdat)
     CLOCK_CYCLES(2);
     PREFETCH_PREFIX();
     rep_op = fetchdat & 0xff;
-    if (x86_opcodes_REPE[(fetchdat & 0xff) | cpu_state.op32])
-        return x86_opcodes_REPE[(fetchdat & 0xff) | cpu_state.op32](fetchdat >> 8);
-    return x86_opcodes[(fetchdat & 0xff) | cpu_state.op32](fetchdat >> 8);
+    unsigned index = (fetchdat & 0xff) | cpu_state.op32;
+    OpFn handler = x86_opcodes_REPE[index];
+    uint8_t previous = sse_repeat_prefix;
+    sse_repeat_prefix = 0xf3;
+    int result = (handler ? handler : x86_opcodes[index])(fetchdat >> 8);
+    sse_repeat_prefix = previous;
+    return result;
 }
