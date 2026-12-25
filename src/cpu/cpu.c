@@ -2759,6 +2759,28 @@ cpu_set(void)
             x87_timings = x87_timings_387;
             break;
 
+        /* Representative 38700DX measurements from 87TIMES on a 386DX.
+           The SX retains baseline bus timings for memory operands. */
+        case FPU_CT38700SX:
+        case FPU_CT38700DX:
+            x87_timings       = x87_timings_387;
+            x87_timings.fadd  = 19;
+            x87_timings.fmul  = 24;
+            x87_timings.fdiv  = 59;
+            x87_timings.fsqrt = 54;
+            if (fpu_type == FPU_CT38700DX) {
+                x87_timings.fadd_32 = 22;
+                x87_timings.fadd_64 = 26;
+                x87_timings.fmul_32 = 27;
+                x87_timings.fmul_64 = 31;
+                x87_timings.fdiv_32 = 63;
+                x87_timings.fdiv_64 = 67;
+                x87_timings.fld_z1  = 14;
+                x87_timings.fld     = 14;
+                x87_timings.fcom    = 19;
+            }
+            break;
+
         case FPU_487SX:
         default:
             x87_timings     = x87_timings_486;
