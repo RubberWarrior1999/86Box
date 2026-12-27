@@ -2512,7 +2512,7 @@ readmemll(uint32_t addr)
                         a          = mmutranslate_read(addr + i);
                         addr64a[i] = (uint32_t) a;
                     } else if (!((addr + i) & 0xfff)) {
-                        a          = mmutranslate_read(addr + 3);
+                        a          = mmutranslate_read(addr + i);
                         addr64a[i] = (uint32_t) a;
                         if (!cpu_state.abrt) {
                             a          = (a & ~0xfffLL) | ((uint64_t) ((addr + i) & 0xfff));
