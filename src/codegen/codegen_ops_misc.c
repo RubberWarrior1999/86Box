@@ -62,17 +62,24 @@ mul_one_operand(ir_data_t *ir, int size, int is_signed, int src)
         uop_CALL_FUNC(ir, jit_flags_rebuild);
 
     if (size == 32) {
+        int high = IREG_temp1;
+#if defined(_WIN64) && defined(__x86_64__)
+        /* Keep an EDX source intact until the low product has read it. */
+        if (src != IREG_EDX)
+            high = IREG_EDX;
+#endif
         if (is_signed)
-            uop_IMUL_HI(ir, IREG_temp1, IREG_EAX, src);
+            uop_IMUL_HI(ir, high, IREG_EAX, src);
         else
-            uop_MUL_HI(ir, IREG_temp1, IREG_EAX, src);
+            uop_MUL_HI(ir, high, IREG_EAX, src);
         uop_IMUL(ir, IREG_EAX, IREG_EAX, src);
-        uop_MOV(ir, IREG_EDX, IREG_temp1);
+        if (high != IREG_EDX)
+            uop_MOV(ir, IREG_EDX, high);
         if (is_signed) {
             uop_SAR_IMM(ir, IREG_temp3, IREG_EAX, 31);
-            uop_CMP_SET(ir, IREG_temp2, IREG_temp1, IREG_temp3, UOP_CC_NZ);
+            uop_CMP_SET(ir, IREG_temp2, high, IREG_temp3, UOP_CC_NZ);
         } else
-            uop_TEST_SET(ir, IREG_temp2, IREG_temp1, UOP_CC_NZ);
+            uop_TEST_SET(ir, IREG_temp2, high, UOP_CC_NZ);
     } else {
         /*The whole product fits 32 bits*/
         int lo = (size == 16) ? IREG_AX : IREG_AL;
