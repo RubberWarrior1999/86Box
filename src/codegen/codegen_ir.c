@@ -521,6 +521,99 @@ flags_site_add(int start, int end, int kind, uint16_t written)
     flags_site_nr++;
 }
 
+#if defined(_WIN64) && defined(__x86_64__)
+/* An inline rebuild removed after the ordinary dead list may have been
+   the last reader of a deferred FLAGS copy. Revisit those copies only. */
+static uint16_t orphan_candidates[4 * 256];
+static unsigned orphan_count;
+
+static void
+note_orphan(ir_reg_t src)
+{
+    unsigned r = IREG_GET_REG(src.reg);
+    unsigned v = src.version;
+    if (r < IREG_flags_op || r > IREG_flags_op2 || !v || v >= reg_last_version[r])
+        return;
+    const reg_version_t *rv = &reg_version[r][v];
+    if (!rv->refcount && !rv->uncounted && !(rv->flags & (REG_FLAGS_REQUIRED | REG_FLAGS_DEAD)) &&
+        orphan_count < sizeof(orphan_candidates) / sizeof(orphan_candidates[0]))
+        orphan_candidates[orphan_count++] = (r << 8) | v;
+}
+
+static int
+overwritten_copy(const uop_t *u, const uop_t *end, unsigned r, unsigned version)
+{
+    for (; u < end; ++u) {
+        switch (u->type) {
+            case UOP_INVALID:
+                continue;
+            case UOP_MOV:
+            case UOP_MOVZX:
+            case UOP_MOVSX:
+            case UOP_MOV_IMM:
+            case UOP_ADD:
+            case UOP_ADD_IMM:
+            case UOP_SUB:
+            case UOP_SUB_IMM:
+            case UOP_AND:
+            case UOP_AND_IMM:
+            case UOP_OR:
+            case UOP_OR_IMM:
+            case UOP_XOR:
+            case UOP_XOR_IMM:
+            case UOP_SHL_IMM:
+            case UOP_SHR_IMM:
+            case UOP_SAR_IMM:
+            case UOP_ROL_IMM:
+            case UOP_ROR_IMM:
+                break;
+            default:
+                return 0;
+        }
+        /* Explicit sources, including partial views, take precedence over
+           a definition by the same instruction. Calls, joins, ordered uops
+           and all memory operations have already stopped the search. */
+        const ir_reg_t inputs[] = { u->src_reg_a, u->src_reg_b, u->src_reg_c };
+        for (int j = 0; j < 3; ++j) {
+            unsigned id = IREG_GET_REG(inputs[j].reg);
+            if (id == r || id == IREG_flags_op)
+                return 0;
+        }
+        if (IREG_GET_REG(u->dest_reg_a.reg) == r)
+            return u->dest_reg_a.reg == r && u->dest_reg_a.version > version;
+    }
+    return 0;
+}
+
+static void
+remove_orphans(ir_data_t *ir)
+{
+    while (orphan_count) {
+        unsigned key = orphan_candidates[--orphan_count];
+        unsigned r = key >> 8, v = key & 255;
+        reg_version_t *rv = &reg_version[r][v];
+        if (rv->refcount || rv->uncounted || (rv->flags & (REG_FLAGS_REQUIRED | REG_FLAGS_DEAD)) ||
+            (unsigned)rv->parent_uop >= (unsigned)ir->wr_pos)
+            continue;
+        uop_t *u = &ir->uops[rv->parent_uop];
+        if (u->type != UOP_MOV || u->dest_reg_a.reg != r || u->dest_reg_a.version != v ||
+            ir_reg_is_invalid(u->src_reg_a) || IREG_GET_SIZE(u->src_reg_a.reg) != IREG_SIZE_L ||
+            !ir_reg_is_invalid(u->src_reg_b) || !ir_reg_is_invalid(u->src_reg_c))
+            continue;
+        reg_version_t *src = &reg_version[IREG_GET_REG(u->src_reg_a.reg)][u->src_reg_a.version];
+        if (src->refcount <= src->uncounted || (src->flags & REG_FLAGS_DEAD))
+            continue;
+        int remaining = ir->wr_pos - rv->parent_uop - 1;
+        if (!overwritten_copy(u + 1, u + 1 + (remaining < 16 ? remaining : 16), r, v))
+            continue;
+        /* Do not recurse into the arithmetic producer or change flags. */
+        src->refcount--;
+        rv->flags |= REG_FLAGS_DEAD;
+        u->type = UOP_INVALID;
+    }
+}
+#endif
+
 static void
 flags_dead_unread(ir_reg_t ir_reg)
 {
@@ -581,6 +674,14 @@ flags_site_remove(ir_data_t *ir, int s)
         flags_dead_unread(uop->src_reg_a);
         flags_dead_unread(uop->src_reg_b);
         flags_dead_unread(uop->src_reg_c);
+#if defined(_WIN64) && defined(__x86_64__)
+        if (!ir_reg_is_invalid(uop->src_reg_a))
+            note_orphan(uop->src_reg_a);
+        if (!ir_reg_is_invalid(uop->src_reg_b))
+            note_orphan(uop->src_reg_b);
+        if (!ir_reg_is_invalid(uop->src_reg_c))
+            note_orphan(uop->src_reg_c);
+#endif
         if (c == last_flags) {
             uop->type              = UOP_MOV;
             uop->src_reg_a.reg     = uop->dest_reg_a.reg;
@@ -607,6 +708,9 @@ codegen_flags_dead_pass(ir_data_t *ir, int unroll_start, int unroll_end)
     int                           join     = 0;
     int                           si       = 0;
 
+#if defined(_WIN64) && defined(__x86_64__)
+    orphan_count = 0;
+#endif
     flags_site_nr = 0;
     memset(flags_site_of, 0, sizeof(int16_t) * ir->wr_pos);
     memset(flags_jump_dest, 0, ir->wr_pos);
@@ -744,6 +848,9 @@ codegen_flags_dead_pass(ir_data_t *ir, int unroll_start, int unroll_end)
         if (flags_site_is_dead(ir, s))
             flags_site[s].removed = flags_site_remove(ir, s);
     }
+#if defined(_WIN64) && defined(__x86_64__)
+    remove_orphans(ir);
+#endif
 }
 
 #ifdef CODEGEN_BACKEND_HAS_LATE_LIMITS
