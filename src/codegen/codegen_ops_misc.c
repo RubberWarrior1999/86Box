@@ -45,6 +45,27 @@ ropLEA_32(codeblock_t *block, ir_data_t *ir, UNUSED(uint8_t opcode), uint32_t fe
         return 0;
 
     codegen_mark_code_present(block, cs + op_pc, 1);
+#if defined(_WIN64) && defined(__x86_64__)
+    /* LEA with 32-bit SIB, base and index, no displacement. Keep the EA
+       result, the ModR/M decode and the SIB fetch mark before writeback. */
+    if ((op_32 & 0x200) && (fetchdat & 0xc7) == 4) {
+        const uint8_t sib = fetchdat >> 8;
+        const int base = sib & 7;
+        const int index = (sib >> 3) & 7;
+        if (base != 5 && index != 4 && base == index) {
+            cpu_mod = 0;
+            cpu_reg = dest_reg;
+            cpu_rm  = 4;
+            if (sib >> 6)
+                uop_ADD_LSHIFT(ir, IREG_eaaddr, base, index, sib >> 6);
+            else
+                uop_ADD(ir, IREG_eaaddr, base, index);
+            codegen_mark_code_present(block, cs + op_pc + 1, 1);
+            uop_MOV(ir, IREG_32(dest_reg), IREG_eaaddr);
+            return op_pc + 2;
+        }
+    }
+#endif
     codegen_generate_ea(ir, op_ea_seg, fetchdat, op_ssegs, &op_pc, op_32, 0);
     uop_MOV(ir, IREG_32(dest_reg), IREG_eaaddr);
 
