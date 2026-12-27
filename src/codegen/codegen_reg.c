@@ -1023,6 +1023,91 @@ codegen_reg_alloc_register(ir_reg_t dest_reg_a, ir_reg_t src_reg_a, ir_reg_t src
         alloc_dest_reg(dest_reg_a, dest_reference);
 }
 
+#if defined(_WIN64) && defined(__x86_64__) && defined(CODEGEN_BACKEND_HAS_LAZY_WRITEBACK)
+/* Discard only an eviction store, never an instruction, edge or exception
+   snapshot. Only exact, register-only uop types are transparent. */
+static const uop_t *flags_here, *flags_end;
+
+static int
+flags_killed_before_observation(const uop_t *u, const uop_t *end, unsigned r, unsigned version)
+{
+    /* Bound compiler work even for long unrolled blocks with dead entries. */
+    for (int i = 0; i < 16 && u < end; ++i, ++u) {
+        switch (u->type) {
+            case UOP_INVALID:
+                continue;
+            case UOP_MOV:
+            case UOP_MOVZX:
+            case UOP_MOVSX:
+            case UOP_MOV_IMM:
+            case UOP_ADD:
+            case UOP_ADD_IMM:
+            case UOP_SUB:
+            case UOP_SUB_IMM:
+            case UOP_AND:
+            case UOP_AND_IMM:
+            case UOP_OR:
+            case UOP_OR_IMM:
+            case UOP_XOR:
+            case UOP_XOR_IMM:
+            case UOP_SHL_IMM:
+            case UOP_SHR_IMM:
+            case UOP_SAR_IMM:
+            case UOP_ROL_IMM:
+            case UOP_ROR_IMM:
+                break;
+            default:
+                return 0;
+        }
+        const ir_reg_t src[] = {u->src_reg_a, u->src_reg_b, u->src_reg_c};
+        for (unsigned j = 0; j < 3; j++) {
+            unsigned s = IREG_GET_REG(src[j].reg);
+            if (s == r || s == IREG_flags_op || s == IREG_GET_REG(IREG_flags))
+                return 0;
+        }
+        if (IREG_GET_REG(u->dest_reg_a.reg) == r)
+            return u->dest_reg_a.reg == r && u->dest_reg_a.version > version;
+    }
+    return 0;
+}
+
+static int
+flags_dead_eviction(const host_reg_set_t *set, int c)
+{
+    const unsigned r = IREG_GET_REG(set->regs[c].reg);
+    if (set != &host_reg_set || r < IREG_flags_op || r > IREG_flags_op2)
+        return 0;
+    const unsigned v = set->regs[c].version;
+    if (!v || reg_version[r][v].refcount || reg_version[r][v].uncounted ||
+        codegen_lazy_site || (lazy_pending_mask[0] & (1ull << r)) ||
+        (ireg_mem_overlap[r][0] & ~(1ull << r)) || ireg_mem_overlap[r][1])
+        return 0;
+    return flags_killed_before_observation(flags_here, flags_end, r, v);
+}
+
+void
+codegen_reg_eviction_window(const ir_data_t *ir, int pos)
+{
+    flags_here = &ir->uops[pos];
+    flags_end  = &ir->uops[ir->wr_pos];
+}
+
+/* Only dirty displacement during operand allocation may use the proof.
+   Never apply it to explicit writeback, snapshot, rename or block exit. */
+static void
+codegen_reg_displace(host_reg_set_t *set, codeblock_t *block, int c)
+{
+    if (flags_dead_eviction(set, c)) {
+        host_reg_assign(set, c, invalid_ir_reg);
+        set->dirty[c] = 0;
+        return;
+    }
+    codegen_reg_writeback(set, block, c, 1);
+}
+#else
+#    define codegen_reg_displace(set, block, c) codegen_reg_writeback(set, block, c, 1)
+#endif
+
 ir_host_reg_t
 codegen_reg_alloc_read_reg(codeblock_t *block, ir_reg_t ir_reg, int *host_reg_idx)
 {
@@ -1076,7 +1161,7 @@ codegen_reg_alloc_read_reg(codeblock_t *block, ir_reg_t ir_reg, int *host_reg_id
 #endif
         }
         if (reg_set->dirty[c])
-            codegen_reg_writeback(reg_set, block, c, 1);
+            codegen_reg_displace(reg_set, block, c);
         codegen_reg_load(reg_set, block, c, ir_reg);
         reg_set->locked |= (1 << c);
         reg_set->dirty[c] = 0;
@@ -1156,7 +1241,7 @@ codegen_reg_alloc_write_reg(codeblock_t *block, ir_reg_t ir_reg)
                 fatal("codegen_reg_alloc_write_reg - out of registers\n");
 #endif
             if (reg_set->dirty[c])
-                codegen_reg_writeback(reg_set, block, c, 1);
+                codegen_reg_displace(reg_set, block, c);
         }
     }
 

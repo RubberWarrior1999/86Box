@@ -551,6 +551,9 @@ ir_reg_is_invalid(ir_reg_t ir_reg)
 }
 
 struct ir_data_t;
+#if defined(_WIN64) && defined(__x86_64__) && defined(CODEGEN_BACKEND_HAS_LAZY_WRITEBACK)
+void codegen_reg_eviction_window(const struct ir_data_t *ir, int pos);
+#endif
 
 void codegen_reg_reset(void);
 /*Write back all dirty registers*/

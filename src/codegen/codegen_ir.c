@@ -1040,6 +1040,9 @@ codegen_ir_compile(ir_data_t *ir, codeblock_t *block)
 
     for (c = 0; c < ir->wr_pos; c++) {
         uop_t *uop = &ir->uops[c];
+#if defined(_WIN64) && defined(__x86_64__) && defined(CODEGEN_BACKEND_HAS_LAZY_WRITEBACK)
+        codegen_reg_eviction_window(ir, c);
+#endif
 #ifdef CODEGEN_BACKEND_HAS_COLD_REGION
         int at_cold = 0;
 #endif
