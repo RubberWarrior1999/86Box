@@ -2318,6 +2318,20 @@ x86illegal(void)
 int
 divl(uint32_t val)
 {
+#if defined(_WIN64) && defined(__x86_64__) && defined(__GNUC__)
+    uint32_t lo = EAX;
+    uint32_t hi = EDX;
+    /* The quotient fits exactly when the high half is below
+       the divisor. This also rejects a zero divisor before DIV. */
+    if (hi >= val) {
+        divexcp();
+        return 1;
+    }
+    __asm__("divl %2" : "+a"(lo), "+d"(hi) : "r"(val) : "cc");
+    EDX = hi;
+    EAX = lo;
+    return 0;
+#else
     uint64_t num;
     uint64_t quo;
     uint32_t rem;
@@ -2342,6 +2356,7 @@ divl(uint32_t val)
     EAX = quo32;
 
     return 0;
+#endif
 }
 
 int
