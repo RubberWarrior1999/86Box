@@ -947,59 +947,59 @@ smram_save_state_p6(uint32_t *saved_state, int in_hlt)
     saved_state[SMRAM_FIELD_P6_TR_SELECTOR]    = tr.seg;
     saved_state[SMRAM_FIELD_P6_TR_BASE]        = tr.base;
     saved_state[SMRAM_FIELD_P6_TR_LIMIT]       = tr.limit;
-    saved_state[SMRAM_FIELD_P6_TR_SELECTOR_AR] = (tr.ar_high << 24) | (tr.access << 16) | tr.seg;
+    saved_state[SMRAM_FIELD_P6_TR_SELECTOR_AR] = ((uint32_t) tr.ar_high << 24) | (tr.access << 16) | tr.seg;
 
     /* LDTR */
     saved_state[SMRAM_FIELD_P6_LDTR_SELECTOR]    = ldt.seg;
     saved_state[SMRAM_FIELD_P6_LDTR_BASE]        = ldt.base;
     saved_state[SMRAM_FIELD_P6_LDTR_LIMIT]       = ldt.limit;
-    saved_state[SMRAM_FIELD_P6_LDTR_SELECTOR_AR] = (ldt.ar_high << 24) | (ldt.access << 16) | ldt.seg;
+    saved_state[SMRAM_FIELD_P6_LDTR_SELECTOR_AR] = ((uint32_t) ldt.ar_high << 24) | (ldt.access << 16) | ldt.seg;
 
     /* IDTR */
     saved_state[SMRAM_FIELD_P6_IDTR_BASE]        = idt.base;
     saved_state[SMRAM_FIELD_P6_IDTR_LIMIT]       = idt.limit;
-    saved_state[SMRAM_FIELD_P6_IDTR_SELECTOR_AR] = (idt.ar_high << 24) | (idt.access << 16) | idt.seg;
+    saved_state[SMRAM_FIELD_P6_IDTR_SELECTOR_AR] = ((uint32_t) idt.ar_high << 24) | (idt.access << 16) | idt.seg;
 
     /* GDTR */
     saved_state[SMRAM_FIELD_P6_GDTR_BASE]        = gdt.base;
     saved_state[SMRAM_FIELD_P6_GDTR_LIMIT]       = gdt.limit;
-    saved_state[SMRAM_FIELD_P6_GDTR_SELECTOR_AR] = (gdt.ar_high << 24) | (gdt.access << 16) | gdt.seg;
+    saved_state[SMRAM_FIELD_P6_GDTR_SELECTOR_AR] = ((uint32_t) gdt.ar_high << 24) | (gdt.access << 16) | gdt.seg;
 
     /* ES */
     saved_state[SMRAM_FIELD_P6_ES_SELECTOR]    = cpu_state.seg_es.seg;
     saved_state[SMRAM_FIELD_P6_ES_BASE]        = cpu_state.seg_es.base;
     saved_state[SMRAM_FIELD_P6_ES_LIMIT]       = cpu_state.seg_es.limit;
-    saved_state[SMRAM_FIELD_P6_ES_SELECTOR_AR] = (cpu_state.seg_es.ar_high << 24) | (cpu_state.seg_es.access << 16) | cpu_state.seg_es.seg;
+    saved_state[SMRAM_FIELD_P6_ES_SELECTOR_AR] = ((uint32_t) cpu_state.seg_es.ar_high << 24) | (cpu_state.seg_es.access << 16) | cpu_state.seg_es.seg;
 
     /* CS */
     saved_state[SMRAM_FIELD_P6_CS_SELECTOR]    = cpu_state.seg_cs.seg;
     saved_state[SMRAM_FIELD_P6_CS_BASE]        = cpu_state.seg_cs.base;
     saved_state[SMRAM_FIELD_P6_CS_LIMIT]       = cpu_state.seg_cs.limit;
-    saved_state[SMRAM_FIELD_P6_CS_SELECTOR_AR] = (cpu_state.seg_cs.ar_high << 24) | (cpu_state.seg_cs.access << 16) | cpu_state.seg_cs.seg;
+    saved_state[SMRAM_FIELD_P6_CS_SELECTOR_AR] = ((uint32_t) cpu_state.seg_cs.ar_high << 24) | (cpu_state.seg_cs.access << 16) | cpu_state.seg_cs.seg;
 
     /* DS */
     saved_state[SMRAM_FIELD_P6_DS_SELECTOR]    = cpu_state.seg_ds.seg;
     saved_state[SMRAM_FIELD_P6_DS_BASE]        = cpu_state.seg_ds.base;
     saved_state[SMRAM_FIELD_P6_DS_LIMIT]       = cpu_state.seg_ds.limit;
-    saved_state[SMRAM_FIELD_P6_DS_SELECTOR_AR] = (cpu_state.seg_ds.ar_high << 24) | (cpu_state.seg_ds.access << 16) | cpu_state.seg_ds.seg;
+    saved_state[SMRAM_FIELD_P6_DS_SELECTOR_AR] = ((uint32_t) cpu_state.seg_ds.ar_high << 24) | (cpu_state.seg_ds.access << 16) | cpu_state.seg_ds.seg;
 
     /* SS */
     saved_state[SMRAM_FIELD_P6_SS_SELECTOR]    = cpu_state.seg_ss.seg;
     saved_state[SMRAM_FIELD_P6_SS_BASE]        = cpu_state.seg_ss.base;
     saved_state[SMRAM_FIELD_P6_SS_LIMIT]       = cpu_state.seg_ss.limit;
-    saved_state[SMRAM_FIELD_P6_SS_SELECTOR_AR] = (cpu_state.seg_ss.ar_high << 24) | (cpu_state.seg_ss.access << 16) | cpu_state.seg_ss.seg;
+    saved_state[SMRAM_FIELD_P6_SS_SELECTOR_AR] = ((uint32_t) cpu_state.seg_ss.ar_high << 24) | (cpu_state.seg_ss.access << 16) | cpu_state.seg_ss.seg;
 
     /* FS */
     saved_state[SMRAM_FIELD_P6_FS_SELECTOR]    = cpu_state.seg_fs.seg;
     saved_state[SMRAM_FIELD_P6_FS_BASE]        = cpu_state.seg_fs.base;
     saved_state[SMRAM_FIELD_P6_FS_LIMIT]       = cpu_state.seg_fs.limit;
-    saved_state[SMRAM_FIELD_P6_FS_SELECTOR_AR] = (cpu_state.seg_fs.ar_high << 24) | (cpu_state.seg_fs.access << 16) | cpu_state.seg_fs.seg;
+    saved_state[SMRAM_FIELD_P6_FS_SELECTOR_AR] = ((uint32_t) cpu_state.seg_fs.ar_high << 24) | (cpu_state.seg_fs.access << 16) | cpu_state.seg_fs.seg;
 
     /* GS */
     saved_state[SMRAM_FIELD_P6_GS_SELECTOR]    = cpu_state.seg_gs.seg;
     saved_state[SMRAM_FIELD_P6_GS_BASE]        = cpu_state.seg_gs.base;
     saved_state[SMRAM_FIELD_P6_GS_LIMIT]       = cpu_state.seg_gs.limit;
-    saved_state[SMRAM_FIELD_P6_GS_SELECTOR_AR] = (cpu_state.seg_gs.ar_high << 24) | (cpu_state.seg_gs.access << 16) | cpu_state.seg_gs.seg;
+    saved_state[SMRAM_FIELD_P6_GS_SELECTOR_AR] = ((uint32_t) cpu_state.seg_gs.ar_high << 24) | (cpu_state.seg_gs.access << 16) | cpu_state.seg_gs.seg;
 }
 
 static void
@@ -1417,7 +1417,7 @@ smram_save_state_cyrix(uint32_t *saved_state, int in_hlt, uint8_t op, int is_rep
     saved_state[4] = cpu_state.pc;
     saved_state[5] = CS | (CPL << 21);
     if (is_gxm)
-        saved_state[5] = CS | (cpu_state.seg_cs.access << 16) | ((cpu_state.seg_cs.ar_high & 0xf0) << 24);
+        saved_state[5] = CS | (cpu_state.seg_cs.access << 16) | ((uint32_t) (cpu_state.seg_cs.ar_high & 0xf0) << 24);
     saved_state[6] = 0x00000000;
 
     /* A writable CS: real mode's, or a data segment's. */
