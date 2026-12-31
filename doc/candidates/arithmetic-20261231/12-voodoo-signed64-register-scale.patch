@@ -1,0 +1,111 @@
+--- a/src/video/vid_voodoo_reg.c
++++ b/src/video/vid_voodoo_reg.c
+@@ -224,25 +224,25 @@
+         case SST_startS:
+         case SST_remap_startS:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].startS = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].startS = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].startS = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].startS = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_startT:
+         case SST_remap_startT:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].startT = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].startT = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].startT = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].startT = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_startW:
+         case SST_remap_startW:
+             if (chip & CHIP_FBI)
+-                voodoo->params.startW = (int64_t) (int32_t) val << 2;
+-            if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].startW = (int64_t) (int32_t) val << 2;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].startW = (int64_t) (int32_t) val << 2;
++                voodoo->params.startW = (int64_t) (int32_t) val * INT64_C(4);
++            if (chip & CHIP_TREX0)
++                voodoo->params.tmu[0].startW = (int64_t) (int32_t) val * INT64_C(4);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].startW = (int64_t) (int32_t) val * INT64_C(4);
+             break;
+ 
+         case SST_dRdX:
+@@ -268,25 +268,25 @@
+         case SST_dSdX:
+         case SST_remap_dSdX:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dSdX = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dSdX = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].dSdX = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dSdX = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_dTdX:
+         case SST_remap_dTdX:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dTdX = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dTdX = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].dTdX = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dTdX = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_dWdX:
+         case SST_remap_dWdX:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dWdX = (int64_t) (int32_t) val << 2;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dWdX = (int64_t) (int32_t) val << 2;
++                voodoo->params.tmu[0].dWdX = (int64_t) (int32_t) val * INT64_C(4);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dWdX = (int64_t) (int32_t) val * INT64_C(4);
+             if (chip & CHIP_FBI)
+-                voodoo->params.dWdX = (int64_t) (int32_t) val << 2;
++                voodoo->params.dWdX = (int64_t) (int32_t) val * INT64_C(4);
+             break;
+ 
+         case SST_dRdY:
+@@ -312,25 +312,25 @@
+         case SST_dSdY:
+         case SST_remap_dSdY:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dSdY = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dSdY = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].dSdY = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dSdY = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_dTdY:
+         case SST_remap_dTdY:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dTdY = ((int64_t) (int32_t) val) << 14;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dTdY = ((int64_t) (int32_t) val) << 14;
++                voodoo->params.tmu[0].dTdY = ((int64_t) (int32_t) val) * INT64_C(16384);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dTdY = ((int64_t) (int32_t) val) * INT64_C(16384);
+             break;
+         case SST_dWdY:
+         case SST_remap_dWdY:
+             if (chip & CHIP_TREX0)
+-                voodoo->params.tmu[0].dWdY = (int64_t) (int32_t) val << 2;
+-            if (chip & CHIP_TREX1)
+-                voodoo->params.tmu[1].dWdY = (int64_t) (int32_t) val << 2;
++                voodoo->params.tmu[0].dWdY = (int64_t) (int32_t) val * INT64_C(4);
++            if (chip & CHIP_TREX1)
++                voodoo->params.tmu[1].dWdY = (int64_t) (int32_t) val * INT64_C(4);
+             if (chip & CHIP_FBI)
+-                voodoo->params.dWdY = (int64_t) (int32_t) val << 2;
++                voodoo->params.dWdY = (int64_t) (int32_t) val * INT64_C(4);
+             break;
+ 
+         case SST_triangleCMD:

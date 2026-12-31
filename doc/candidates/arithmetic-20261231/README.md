@@ -1,9 +1,9 @@
 # Arithmetic correction candidates
 
-Ten reviewed candidates, applied to 23 source lines across nine files. Base
+Fifteen reviewed candidates across thirteen source files. Base
 revision: `dc47c5cb0ac477f772d0792c22f6eb7aad3fd18c`. The source changes are already
-applied on this branch; the individual patches below describe the same changes
-against that base. Do not apply them again to this branch.
+applied on this branch. To reproduce them from the base revision, apply the
+patches in numerical order. Patches 13 and 14 both edit the Voodoo renderer.
 
 | Patch | Change | Reason |
 | --- | --- | --- |
@@ -17,11 +17,15 @@ against that base. Do not apply them again to this branch.
 | [08](08-ad1848-wide-volume.patch) | AD1848 volume: cast the sample to int64_t in PIO/DMA, L/R | CS4236B seven-bit PCM volume includes positive gains up to approximately 260903. |
 | [09](09-ym7128-wide-products.patch) | Six YM7128 gain expressions: use int64_t intermediates | Signed gains, accumulated taps and the final factor of two can exceed int32_t. |
 | [10](10-emu8k-wide-current-volume.patch) | EMU8K current volume: `(int64_t) dat * cvcf_curr_volume` | Cubic interpolation can produce values outside the int16_t sample range before volume scaling. |
+| [11](11-mmx-pmullw-unsigned-product.patch) | MMX PMULLW in both address sizes | Multiply in uint32_t before retaining the low 16 bits of each lane. |
+| [12](12-voodoo-signed64-register-scale.patch) | Voodoo S, T, W and derivatives | Multiply signed register values by 16384 or 4 in int64_t to handle negative inputs. |
+| [13](13-voodoo-perspective-modular64-product.patch) | Voodoo perspective coordinates on both TMUs | Unsigned 64-bit arithmetic preserves the selected 32 bits of the rounded product even when it exceeds int64_t. |
+| [14](14-voodoo-edge-scale-and-wide-division.patch) | Voodoo AB, AC and BC slopes | Scale the difference in int64_t, retain the original 32-bit numerator and widen the division to handle INT32_MIN / -1. |
+| [15](15-es5506-signed16-sample-scale.patch) | ES5506 PCM and mu-law interpolation inputs | Double negative samples by multiplication to avoid shifting a signed negative value. |
 
-The existing divisors, shifts, final conversions and saturation remain in place.
 All changed source files and these documents use LF with a final newline.
 
-## Validation performed
+## Validation of patches 01-10
 
 The changed production units were compiled with GCC 16.2. Numerical tests using
 UBSan and wider reference arithmetic completed 9,252,746 case executions with
@@ -54,6 +58,27 @@ The main integrated executable's SHA-256 was
 LINEAR and CUBIC were separate complete diagnostic builds with coverage logging;
 the default build used BSPLINE4. The source files committed here match the
 corresponding tested production files byte for byte, without diagnostic logging.
+
+## Validation of patches 11-15
+
+The numerical tests passed 15,400,960 checks with UBSan and 128-bit reference
+arithmetic. Five production units were rebuilt at -O3 and linked into 86Box
+with all fifteen patches. Eight selected emulator runs passed.
+
+- A Pentium MMX boot guest checked 40,000 PMULLW instructions in each CPU
+  mode (interpreter and dynarec), covering 160,000 lane results per mode.
+- The Voodoo C renderer exercised 21 register scales, four perspective products
+  outside the signed 64-bit range and all three slopes, including the AB
+  division edge case. The 64 by 64 framebuffer contained 1,128 triangle pixels
+  at the expected positions. Production and diagnostic captures matched exactly.
+- The ES5506 produced -65536 for PCM and -8064 for mu-law at both interpolation
+  inputs. Each stereo WAV matched its diagnostic counterpart byte for byte.
+  The SoundScape ROM was unavailable. A zero-filled placeholder enabled the
+  card and a custom 68000 diagnostic loaded over ISA DMA used samples in RAM.
+  Commercial firmware and the Voodoo graphics recompiler remain untested.
+
+The integrated executable for this batch had SHA-256
+`873abc9b314ea6cbcbf3ee7de89fb8d42605ba97b7fbbc958d1dfa373f96ffbd`.
 
 ## Scope and remaining validation
 

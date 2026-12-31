@@ -385,11 +385,11 @@ generate_voice(es5506_t *chip, es5506_voice_t *voice, int32_t *dest)
         int32_t val2 = read_sample(chip, voice, get_integer_addr(accum, 1));
 
         if (voice->control & CONTROL_CMPD) {
-            val1 = chip->ulaw_lookup[val1 >> (16 - ULAW_MAXBITS)] << FILTER_SHIFT_5506;
-            val2 = chip->ulaw_lookup[val2 >> (16 - ULAW_MAXBITS)] << FILTER_SHIFT_5506;
+            val1 = chip->ulaw_lookup[val1 >> (16 - ULAW_MAXBITS)] * (1 << FILTER_SHIFT_5506);
+            val2 = chip->ulaw_lookup[val2 >> (16 - ULAW_MAXBITS)] * (1 << FILTER_SHIFT_5506);
         } else {
-            val1 = (int16_t) val1 << FILTER_SHIFT_5506;
-            val2 = (int16_t) val2 << FILTER_SHIFT_5506;
+            val1 = (int16_t) val1 * (1 << FILTER_SHIFT_5506);
+            val2 = (int16_t) val2 * (1 << FILTER_SHIFT_5506);
         }
 
         val1 = interpolate(val1, val2, accum);

@@ -1,0 +1,21 @@
+--- a/src/video/vid_voodoo_render.c
++++ b/src/video/vid_voodoo_render.c
+@@ -1887,15 +1887,15 @@
+     vertexCy_adjusted = (state.vertexCy + 7) >> 4;
+ 
+     if (state.vertexBy - state.vertexAy)
+-        state.dxAB = (int) ((((int64_t) state.vertexBx << 12) - ((int64_t) state.vertexAx << 12)) << 4) / (state.vertexBy - state.vertexAy);
++        state.dxAB = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexBx - state.vertexAx) * 65536) / (state.vertexBy - state.vertexAy));
+     else
+         state.dxAB = 0;
+     if (state.vertexCy - state.vertexAy)
+-        state.dxAC = (int) ((((int64_t) state.vertexCx << 12) - ((int64_t) state.vertexAx << 12)) << 4) / (state.vertexCy - state.vertexAy);
++        state.dxAC = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexCx - state.vertexAx) * 65536) / (state.vertexCy - state.vertexAy));
+     else
+         state.dxAC = 0;
+     if (state.vertexCy - state.vertexBy)
+-        state.dxBC = (int) ((((int64_t) state.vertexCx << 12) - ((int64_t) state.vertexBx << 12)) << 4) / (state.vertexCy - state.vertexBy);
++        state.dxBC = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexCx - state.vertexBx) * 65536) / (state.vertexCy - state.vertexBy));
+     else
+         state.dxBC = 0;
+ 

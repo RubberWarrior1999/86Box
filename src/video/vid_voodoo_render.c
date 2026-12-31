@@ -689,13 +689,13 @@ voodoo_tmu_fetch(voodoo_t *voodoo, voodoo_params_t *params, voodoo_state_t *stat
         if (tmu) {
             if (state->tmu1_w)
                 _w = (int64_t) ((1ULL << 48) / state->tmu1_w);
-            state->tex_s = (int32_t) (((((state->tmu1_s + (1 << 13)) >> 14) * _w) + (1 << 29)) >> 30);
-            state->tex_t = (int32_t) (((((state->tmu1_t + (1 << 13)) >> 14) * _w) + (1 << 29)) >> 30);
+            state->tex_s = (int32_t) ((((uint64_t) ((state->tmu1_s + (1 << 13)) >> 14) * (uint64_t) _w) + (1 << 29)) >> 30);
+            state->tex_t = (int32_t) ((((uint64_t) ((state->tmu1_t + (1 << 13)) >> 14) * (uint64_t) _w) + (1 << 29)) >> 30);
         } else {
             if (state->tmu0_w)
                 _w = (int64_t) ((1ULL << 48) / state->tmu0_w);
-            state->tex_s = (int32_t) (((((state->tmu0_s + (1 << 13)) >> 14) * _w) + (1 << 29)) >> 30);
-            state->tex_t = (int32_t) (((((state->tmu0_t + (1 << 13)) >> 14) * _w) + (1 << 29)) >> 30);
+            state->tex_s = (int32_t) ((((uint64_t) ((state->tmu0_s + (1 << 13)) >> 14) * (uint64_t) _w) + (1 << 29)) >> 30);
+            state->tex_t = (int32_t) ((((uint64_t) ((state->tmu0_t + (1 << 13)) >> 14) * (uint64_t) _w) + (1 << 29)) >> 30);
         }
 
         int w_reciprocal_log2 = fastlog(_w);
@@ -1887,15 +1887,15 @@ voodoo_render_log("voodoo_triangle %i %i %i : vA %f, %f  vB %f, %f  vC %f, %f f 
     vertexCy_adjusted = (state.vertexCy + 7) >> 4;
 
     if (state.vertexBy - state.vertexAy)
-        state.dxAB = (int) ((((int64_t) state.vertexBx << 12) - ((int64_t) state.vertexAx << 12)) << 4) / (state.vertexBy - state.vertexAy);
+        state.dxAB = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexBx - state.vertexAx) * 65536) / (state.vertexBy - state.vertexAy));
     else
         state.dxAB = 0;
     if (state.vertexCy - state.vertexAy)
-        state.dxAC = (int) ((((int64_t) state.vertexCx << 12) - ((int64_t) state.vertexAx << 12)) << 4) / (state.vertexCy - state.vertexAy);
+        state.dxAC = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexCx - state.vertexAx) * 65536) / (state.vertexCy - state.vertexAy));
     else
         state.dxAC = 0;
     if (state.vertexCy - state.vertexBy)
-        state.dxBC = (int) ((((int64_t) state.vertexCx << 12) - ((int64_t) state.vertexBx << 12)) << 4) / (state.vertexCy - state.vertexBy);
+        state.dxBC = (int32_t) ((int64_t) (int32_t) (((int64_t) state.vertexCx - state.vertexBx) * 65536) / (state.vertexCy - state.vertexBy));
     else
         state.dxBC = 0;
 
