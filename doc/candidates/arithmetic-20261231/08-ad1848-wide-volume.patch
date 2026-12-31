@@ -1,0 +1,32 @@
+--- a/src/sound/snd_ad1848.c
++++ b/src/sound/snd_ad1848.c
+@@ -1333,12 +1333,12 @@
+         if (ad1848->regs[6] & 0x80)
+             ad1848->out_l = 0;
+         else
+-            ad1848->out_l = (int16_t) ((ad1848->out_l * ad1848_vols_7bits[ad1848->regs[6] & ad1848->wave_vol_mask]) >> 16);
++            ad1848->out_l = (int16_t) (((int64_t) ad1848->out_l * ad1848_vols_7bits[ad1848->regs[6] & ad1848->wave_vol_mask]) >> 16);
+ 
+         if (ad1848->regs[7] & 0x80)
+             ad1848->out_r = 0;
+         else
+-            ad1848->out_r = (int16_t) ((ad1848->out_r * ad1848_vols_7bits[ad1848->regs[7] & ad1848->wave_vol_mask]) >> 16);
++            ad1848->out_r = (int16_t) (((int64_t) ad1848->out_r * ad1848_vols_7bits[ad1848->regs[7] & ad1848->wave_vol_mask]) >> 16);
+ 
+         /* PIO playback counts samples and interrupts like DMA playback does. */
+         if (fifo_get_count(ad1848->play_fifo) != fifo_before) {
+@@ -1448,12 +1448,12 @@
+         if (ad1848->regs[6] & 0x80)
+             ad1848->out_l = 0;
+         else
+-            ad1848->out_l = (int16_t) ((ad1848->out_l * ad1848_vols_7bits[ad1848->regs[6] & ad1848->wave_vol_mask]) >> 16);
++            ad1848->out_l = (int16_t) (((int64_t) ad1848->out_l * ad1848_vols_7bits[ad1848->regs[6] & ad1848->wave_vol_mask]) >> 16);
+ 
+         if (ad1848->regs[7] & 0x80)
+             ad1848->out_r = 0;
+         else
+-            ad1848->out_r = (int16_t) ((ad1848->out_r * ad1848_vols_7bits[ad1848->regs[7] & ad1848->wave_vol_mask]) >> 16);
++            ad1848->out_r = (int16_t) (((int64_t) ad1848->out_r * ad1848_vols_7bits[ad1848->regs[7] & ad1848->wave_vol_mask]) >> 16);
+ 
+         if (!(ad1848->adpcm_pos & 7)) { /* ADPCM counts down every 4 bytes */
+             if (ad1848->type != AD1848_TYPE_INTERWAVE || !ad1848->iw_mode3 || (ad1848->iw_mode3 && !(ad1848->regs[16] & 0x10)))

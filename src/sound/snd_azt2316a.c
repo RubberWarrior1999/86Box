@@ -927,7 +927,7 @@ azt2316a_create_config_word(void *priv)
             temp += 1 << 30;
             break;
         case 15:
-            temp += 1 << 31;
+            temp += 1u << 31;
             break;
 
         default:

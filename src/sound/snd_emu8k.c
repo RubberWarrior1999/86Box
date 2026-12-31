@@ -1038,7 +1038,7 @@ EMU8K_READ_INTERP_LINEAR(emu8k_sample_read_t read_sample, const void *context, u
      * instead of +0 and +1 */
     int16_t dat1 = read_sample(context, int_addr + 1);
     int32_t dat2 = read_sample(context, int_addr + 2);
-    dat1 += ((dat2 - (int32_t) dat1) * fract) >> 16;
+    dat1 += ((dat2 - (int64_t) dat1) * fract) >> 16;
     return dat1;
 }
 #endif
@@ -2615,7 +2615,7 @@ emu8k_voice_mix(emu8k_voice_t *emu_voice, int32_t dat, int32_t *mix,
                 int32_t *reverb, int32_t *chorus)
 {
     /* Apply the current volume before panning and effects sends. */
-    dat = (dat * emu_voice->cvcf_curr_volume) >> 16;
+    dat = ((int64_t) dat * emu_voice->cvcf_curr_volume) >> 16;
     if (emu_voice->overshoot_samples >= 0) { /* AWE32Emu: see emu8k_overshoot */
         dat = (int32_t) (((int64_t) dat * emu8k_overshoot_q12(emu_voice->overshoot_samples)) >> 12);
         if (++emu_voice->overshoot_samples >= 8 * EMU8K_OVERSHOOT_STEP)

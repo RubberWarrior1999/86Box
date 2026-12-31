@@ -387,7 +387,7 @@ seg_load_fields(x86seg *s, uint16_t word0, uint16_t word1, uint16_t word2, uint1
     if (word3 & 0x0080)
         s->limit = (s->limit << 12) | 0xfff;
     s->base = word1 | ((word2 & 0x00ff) << 16);
-    s->base |= ((word3 >> 8) << 24);
+    s->base |= ((uint32_t)(word3 >> 8) << 24);
     s->access   = word2 >> 8;
     s->ar_high  = word3 & 0xff;
     s->checked  = 0;

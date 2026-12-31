@@ -1,0 +1,11 @@
+--- a/src/sound/snd_emu8k.c
++++ b/src/sound/snd_emu8k.c
+@@ -2615,7 +2615,7 @@
+                 int32_t *reverb, int32_t *chorus)
+ {
+     /* Apply the current volume before panning and effects sends. */
+-    dat = (dat * emu_voice->cvcf_curr_volume) >> 16;
++    dat = ((int64_t) dat * emu_voice->cvcf_curr_volume) >> 16;
+     if (emu_voice->overshoot_samples >= 0) { /* AWE32Emu: see emu8k_overshoot */
+         dat = (int32_t) (((int64_t) dat * emu8k_overshoot_q12(emu_voice->overshoot_samples)) >> 12);
+         if (++emu_voice->overshoot_samples >= 8 * EMU8K_OVERSHOOT_STEP)
